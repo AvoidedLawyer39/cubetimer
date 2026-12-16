@@ -1,77 +1,121 @@
 
+// ==========================================
+// CUBE TIMER - COMPLETE SCRIPT
+// ==========================================
+
+// ---------- ELEMENT SHORTCUTS ----------
+
 const $ = id => document.getElementById(id);
 
-let sessions = JSON.parse(localStorage.getItem("cubeSessions") || "null") || [
-    { name: "Session 1", solves: [] }
-];
+// ---------- DATA STORAGE ----------
+
+let sessions = [];
+
+try {
+    sessions = JSON.parse(localStorage.getItem("cubeSessions")) || [];
+} catch {
+    sessions = [];
+}
+
+if (!sessions.length) {
+    sessions = [{ name: "Session 1", solves: [] }];
+}
+
 let currentSession = 0;
-
-let phase = "idle";
-let startTime = 0;
-let inspectionStart = 0;
-let inspectionPenalty = 0;
-let timerInterval = null;
-let inspectionEnabled = false;
-
-let cfopPhase = "idle";
-let cfopStart = 0;
-let cfopLast = 0;
-let cfopSplits = [];
-let cfopInterval = null;
-
-let scramble = "";
-
-// ---------------- DATA ----------------
 
 function saveData() {
     localStorage.setItem("cubeSessions", JSON.stringify(sessions));
 }
 
-function currentSolves() {
+function solves() {
     return sessions[currentSession].solves;
 }
 
-function formatTime(ms, precision = 2) {
+// ---------- TIMER SETTINGS ----------
+
+let inspectionEnabled =
+    localStorage.getItem("inspectionEnabled") === "true";
+
+let precision = Number(localStorage.getItem("timerPrecision") || 2);
+
+$("inspectionToggle").checked = inspectionEnabled;
+$("timerPrecision").value = String(precision);
+
+$("inspectionToggle").addEventListener("change", e => {
+    inspectionEnabled = e.target.checked;
+    localStorage.setItem("inspectionEnabled", inspectionEnabled);
+});
+
+$("timerPrecision").addEventListener("change", e => {
+    precision = Number(e.target.value);
+    localStorage.setItem("timerPrecision", precision);
+});
+
+// ---------- TIME FORMATTING ----------
+
+function formatTime(ms) {
     if (ms === Infinity) return "DNF";
     if (ms === null || ms === undefined) return "--";
 
     return (ms / 1000).toFixed(precision);
 }
 
-function displayTime(ms) {
-    const precision = Number($("timerPrecision").value);
-    return formatTime(ms, precision);
-}
+// ---------- SCRAMBLE GENERATION ----------
 
-function randomScramble() {
-    const faces = ["R", "L", "U", "D", "F", "B"];
-    const suffixes = ["", "'", "2"];
-    const moves = [];
+// Uses cubing.js to generate actual random-state 3x3 scrambles.
 
-    while (moves.length < 20) {
-        const face = faces[Math.floor(Math.random() * faces.length)];
+let scramble = "";
+let scrambleModule = null;
 
-        if (moves.length && face === moves[moves.length - 1][0]) continue;
-
-        moves.push(face + suffixes[Math.floor(Math.random() * 3)]);
+async function getScrambleModule() {
+    if (!scrambleModule) {
+        scrambleModule = await import(
+            "https://cdn.cubing.net/v0/js/cubing/scramble"
+        );
     }
 
-    return moves.join(" ");
+    return scrambleModule;
 }
 
-function newScramble() {
-    scramble = randomScramble();
+async function generateScramble() {
+    try {
+        const module = await getScrambleModule();
+        const result = await module.randomScrambleForEvent("333");
+        return result.toString();
+    } catch (error) {
+        console.error("Scramble generation failed:", error);
+        alert("Could not generate a scramble. Check your internet connection.");
+        return null;
+    }
+}
+
+async function newScramble() {
+    const next = await generateScramble();
+
+    if (!next) return;
+
+    scramble = next;
+
     $("scramble").textContent = scramble;
     $("cfopScramble").textContent = scramble;
 
-    const cubeMap = $("cubeMap");
-    cubeMap.setAttribute("scramble", scramble);
+    const cube = $("cubeMap");
+
+    // Wait for the cube display component to load.
+    if (window.customElements &&
+        customElements.get("scramble-display")) {
+        cube.setAttribute("scramble", scramble);
+    } else if (window.customElements) {
+        customElements.whenDefined("scramble-display").then(() => {
+            cube.setAttribute("scramble", scramble);
+        });
+    }
 }
 
-$("newScrambleBtn").onclick = newScramble;
-$("cfopNewScramble").onclick = newScramble;
+$("newScrambleBtn").addEventListener("click", newScramble);
+$("cfopNewScramble").addEventListener("click", newScramble);
 
-// ---------------- PAGE SWITCHING ----------------
+// ---------- PAGE SWITCHING ----------
 
 const pages = {
     timer: $("timerPage"),
@@ -84,6 +128,8 @@ function switchPage(name) {
     Object.entries(pages).forEach(([key, page]) => {
         page.classList.toggle("active", key === name);
     });
+
+    $("pageSelect").value = name;
 }
 
 $("pageSelect").addEventListener("change", e => {
@@ -92,43 +138,63 @@ $("pageSelect").addEventListener("change", e => {
 
 switchPage("timer");
 
-// ---------------- NORMAL TIMER ----------------
+// ==========================================
+// NORMAL TIMER
+// ==========================================
 
-function startInspection() {
-    phase = "inspection";
-    inspectionStart = Date.now();
-    inspectionPenalty = 0;
+let timerPhase = "idle";
+let timerStart = 0;
+let inspectionStart = 0;
+let timerInterval = null;
+let inspectionPenalty = 0;
 
-    $("timerHint").textContent = "Inspection";
-    $("message").textContent = "";
-    $("timer").textContent = "15";
+function updateTimerDisplay() {
+    if (timerPhase === "running") {
+        const elapsed = Date.now() - timerStart;
+        $("timer").textContent = formatTime(elapsed);
+    }
 
-    clearInterval(timerInterval);
-
-    timerInterval = setInterval(() => {
+    if (timerPhase === "inspection") {
         const elapsed = (Date.now() - inspectionStart) / 1000;
 
         if (elapsed >= 17) {
-            phase = "idle";
             clearInterval(timerInterval);
+            timerPhase = "idle";
+
             $("timer").textContent = "DNF";
-            $("timerHint").textContent = "Inspection time exceeded";
-            inspectionPenalty = Infinity;
+            $("timerHint").textContent = "Inspection exceeded";
+
+            saveSolve(Infinity, scramble, "normal");
             return;
         }
 
-        $("timer").textContent = elapsed >= 15 ? "+2" : Math.ceil(15 - elapsed);
-    }, 50);
+        $("timer").textContent =
+            elapsed >= 15
+                ? "+2"
+                : Math.ceil(15 - elapsed);
+    }
 }
 
-function startTimer() {
+function startInspection() {
+    timerPhase = "inspection";
+    inspectionStart = Date.now();
+
+    $("timer").textContent = "15";
+    $("timerHint").textContent = "Inspection";
+    $("message").textContent = "";
+
+    clearInterval(timerInterval);
+    timerInterval = setInterval(updateTimerDisplay, 30);
+}
+
+function startNormalTimer() {
     clearInterval(timerInterval);
 
-    if (phase === "inspection") {
+    if (timerPhase === "inspection") {
         const elapsed = (Date.now() - inspectionStart) / 1000;
 
         if (elapsed >= 17) {
-            phase = "idle";
+            timerPhase = "idle";
             $("timer").textContent = "DNF";
             return;
         }
@@ -138,237 +204,307 @@ function startTimer() {
         inspectionPenalty = 0;
     }
 
-    phase = "running";
-    startTime = Date.now();
+    timerPhase = "running";
+    timerStart = Date.now();
 
     $("timerHint").textContent = "Solving...";
     $("message").textContent = "";
 
     timerInterval = setInterval(() => {
-        $("timer").textContent = displayTime(
-            Date.now() - startTime + inspectionPenalty
+        $("timer").textContent = formatTime(
+            Date.now() - timerStart + inspectionPenalty
         );
     }, 10);
 }
 
-function stopTimer() {
-    if (phase !== "running") return;
+function stopNormalTimer() {
+    if (timerPhase !== "running") return;
 
     clearInterval(timerInterval);
 
-    const elapsed = Date.now() - startTime + inspectionPenalty;
-    phase = "idle";
+    const elapsed =
+        Date.now() - timerStart + inspectionPenalty;
 
-    currentSolves().push({
-        time: elapsed,
-        scramble,
-        date: Date.now()
-    });
+    timerPhase = "idle";
 
-    saveData();
-    updateStats();
-
-    $("timer").textContent = displayTime(elapsed);
+    $("timer").textContent = formatTime(elapsed);
     $("timerHint").textContent = "Press SPACE for next solve";
 
+    saveSolve(elapsed, scramble, "normal");
     newScramble();
 }
 
-function normalPress() {
-    if (phase === "running") {
-        stopTimer();
-    } else if (phase === "idle") {
-        if (inspectionEnabled) {
-            startInspection();
-        } else {
-            startTimer();
-        }
+function normalTimerPress() {
+    if (timerPhase === "running") {
+        stopNormalTimer();
+        return;
+    }
+
+    if (timerPhase === "inspection") {
+        startNormalTimer();
+        return;
+    }
+
+    if (inspectionEnabled) {
+        startInspection();
+    } else {
+        startNormalTimer();
     }
 }
 
-// ---------------- CFOP TIMER ----------------
+$("touchTimerBtn").addEventListener("click", normalTimerPress);
 
-function resetCFOP() {
-    clearInterval(cfopInterval);
-    cfopPhase = "idle";
-    cfopSplits = [];
+// ==========================================
+// STEP TIMER
+// ==========================================
 
-    ["Cross", "F2L", "OLL", "PLL"].forEach(name => {
+let stepPhase = "idle";
+let stepStart = 0;
+let stepLast = 0;
+let stepSplits = [];
+let stepInterval = null;
+
+const stepNames = ["Cross", "F2L", "OLL", "PLL"];
+
+function resetStepTimer() {
+    clearInterval(stepInterval);
+
+    stepPhase = "idle";
+    stepSplits = [];
+
+    $("cfopTimer").textContent = "0.00";
+    $("cfopHint").textContent = "Press SPACE to start";
+
+    stepNames.forEach(name => {
         $("split" + name).textContent = "--";
     });
 
     $("splitTotal").textContent = "--";
-    $("cfopTimer").textContent = "0.00";
-    $("cfopHint").textContent = "Press SPACE to start";
 }
 
-function cfopPress() {
-    if (cfopPhase === "idle") {
-        cfopPhase = "running";
-        cfopStart = Date.now();
-        cfopLast = cfopStart;
+function startStepTimer() {
+    stepPhase = "running";
 
-        $("cfopHint").textContent = "Press for Cross split";
+    stepStart = Date.now();
+    stepLast = stepStart;
 
-        cfopInterval = setInterval(() => {
-            $("cfopTimer").textContent = displayTime(Date.now() - cfopStart);
-        }, 10);
+    $("cfopHint").textContent = "Press for Cross split";
 
+    stepInterval = setInterval(() => {
+        $("cfopTimer").textContent =
+            formatTime(Date.now() - stepStart);
+    }, 10);
+}
+
+function stepTimerPress() {
+    if (stepPhase === "idle") {
+        startStepTimer();
         return;
     }
 
-    if (cfopPhase !== "running") return;
+    if (stepPhase !== "running") return;
 
     const now = Date.now();
-    const split = now - cfopLast;
-    cfopSplits.push(split);
-    cfopLast = now;
+    const split = now - stepLast;
 
-    const names = ["Cross", "F2L", "OLL", "PLL"];
-    const name = names[cfopSplits.length - 1];
+    stepSplits.push(split);
+    stepLast = now;
 
-    if (name) {
-        $("split" + name).textContent = displayTime(split);
+    const splitIndex = stepSplits.length - 1;
+    const splitName = stepNames[splitIndex];
+
+    if (splitName) {
+        $("split" + splitName).textContent = formatTime(split);
     }
 
-    if (cfopSplits.length === 4) {
-        const total = now - cfopStart;
+    if (stepSplits.length === 4) {
+        const total = now - stepStart;
 
-        clearInterval(cfopInterval);
-        cfopPhase = "idle";
+        clearInterval(stepInterval);
+        stepPhase = "idle";
 
-        $("splitTotal").textContent = displayTime(total);
-        $("cfopTimer").textContent = displayTime(total);
-        $("cfopHint").textContent = "Solve saved";
+        $("splitTotal").textContent = formatTime(total);
+        $("cfopTimer").textContent = formatTime(total);
+        $("cfopHint").textContent = "Solve saved!";
 
-        currentSolves().push({
-            time: total,
-            scramble,
-            date: Date.now(),
-            splits: [...cfopSplits]
-        });
+        saveSolve(total, scramble, "step", [...stepSplits]);
 
-        saveData();
-        updateStats();
         newScramble();
     } else {
         $("cfopHint").textContent =
-            "Press for " + names[cfopSplits.length] + " split";
+            "Press for " + stepNames[stepSplits.length] + " split";
     }
 }
 
-$("cfopTouchBtn").onclick = cfopPress;
-$("touchTimerBtn").onclick = normalPress;
+$("cfopTouchBtn").addEventListener("click", stepTimerPress);
 
-// ---------------- KEYBOARD ----------------
+// ==========================================
+// KEYBOARD CONTROLS
+// ==========================================
 
 let spaceHeld = false;
 
 document.addEventListener("keydown", e => {
     if (e.code !== "Space") return;
 
+    // Stop the browser from scrolling.
     e.preventDefault();
 
+    // Ignore repeated keydown events.
     if (e.repeat || spaceHeld) return;
+
+    // Don't control the timer while typing in a field.
+    if (
+        e.target.matches("input, select, textarea") ||
+        e.target.isContentEditable
+    ) return;
+
     spaceHeld = true;
 
-    if ($("timerPage").classList.contains("active")) {
-        normalPress();
-    } else if ($("cfopPage").classList.contains("active")) {
-        cfopPress();
+    if (pages.timer.classList.contains("active")) {
+        normalTimerPress();
+    } else if (pages.cfop.classList.contains("active")) {
+        stepTimerPress();
     }
 });
 
 document.addEventListener("keyup", e => {
-    if (e.code !== "Space") return;
-
-    e.preventDefault();
-    spaceHeld = false;
+    if (e.code === "Space") {
+        e.preventDefault();
+        spaceHeld = false;
+    }
 });
 
 window.addEventListener("blur", () => {
     spaceHeld = false;
 });
 
-// ---------------- INSPECTION SETTINGS ----------------
+// ==========================================
+// SAVE SOLVES
+// ==========================================
 
-$("inspectionToggle").addEventListener("change", e => {
-    inspectionEnabled = e.target.checked;
-    localStorage.setItem("inspectionEnabled", inspectionEnabled);
-});
+function saveSolve(time, scrambleText, type, splits = null) {
+    const solve = {
+        time,
+        scramble: scrambleText,
+        type,
+        splits,
+        date: Date.now()
+    };
 
-inspectionEnabled = localStorage.getItem("inspectionEnabled") === "true";
-$("inspectionToggle").checked = inspectionEnabled;
+    solves().push(solve);
 
-// ---------------- STATISTICS ----------------
-
-function average(times) {
-    if (!times.length) return null;
-    if (times.some(t => t === Infinity)) return Infinity;
-
-    return times.reduce((a, b) => a + b, 0) / times.length;
+    saveData();
+    updateStats();
 }
 
-function averageOf(times, n) {
-    if (times.length < n) return null;
+// ==========================================
+// STATISTICS
+// ==========================================
 
-    const group = times.slice(-n).map(s => s.time);
-    const sorted = [...group].sort((a, b) => a - b);
+function average(values) {
+    if (!values.length) return null;
+
+    if (values.some(value => value === Infinity)) {
+        return Infinity;
+    }
+
+    return values.reduce((a, b) => a + b, 0) / values.length;
+}
+
+function averageOfLast(n) {
+    const recent = solves().slice(-n);
+
+    if (recent.length < n) return null;
+
+    const sorted = recent
+        .map(s => s.time)
+        .sort((a, b) => a - b);
 
     if (n >= 5) {
         const trimmed = sorted.slice(1, -1);
-        if (trimmed.length === 0 || trimmed.some(t => t === Infinity)) {
+
+        if (trimmed.filter(t => t === Infinity).length > 0) {
             return Infinity;
         }
+
         return average(trimmed);
     }
 
-    return average(group);
+    return average(sorted);
 }
 
 function updateStats() {
-    const solves = currentSolves();
-    const times = solves.map(s => s.time);
+    const all = solves();
+    const times = all.map(s => s.time);
     const valid = times.filter(t => t !== Infinity);
 
-    $("bestStat").textContent = valid.length
-        ? displayTime(Math.min(...valid))
-        : "--";
+    const best = valid.length ? Math.min(...valid) : null;
 
-    $("meanStat").textContent = times.length
-        ? displayTime(average(times))
-        : "--";
+    $("bestStat").textContent =
+        best === null ? "--" : formatTime(best);
 
-    $("ao3Stat").textContent = displayTime(averageOf(solves, 3));
-    $("ao5Stat").textContent = displayTime(averageOf(solves, 5));
-    $("ao12Stat").textContent = displayTime(averageOf(solves, 12));
-    $("countStat").textContent = solves.length;
+    $("meanStat").textContent =
+        times.length ? formatTime(average(times)) : "--";
 
-    const rows = $("solveRows");
-    rows.innerHTML = "";
+    $("ao3Stat").textContent =
+        formatTime(averageOfLast(3));
 
-    if (!solves.length) {
-        rows.textContent = "No solves yet.";
-    } else {
-        solves.slice(-30).reverse().forEach((solve, index) => {
-            const row = document.createElement("div");
-            row.className = "solve-row";
+    $("ao5Stat").textContent =
+        formatTime(averageOfLast(5));
 
-            const number = solves.length - index;
+    $("ao12Stat").textContent =
+        formatTime(averageOfLast(12));
 
-            const left = document.createElement("span");
-            left.textContent = "#" + number;
+    $("countStat").textContent = all.length;
 
-            const right = document.createElement("strong");
-            right.textContent = displayTime(solve.time);
+    // Left-side timer panel.
+    $("sideCount").textContent = all.length;
+    $("sideBest").textContent =
+        best === null ? "--" : formatTime(best);
+    $("sideMean").textContent =
+        times.length ? formatTime(average(times)) : "--";
+    $("sideAo5").textContent = formatTime(averageOfLast(5));
+    $("sideAo12").textContent = formatTime(averageOfLast(12));
 
-            row.append(left, right);
-            rows.appendChild(row);
-        });
-    }
+    renderHistory();
 }
 
-// ---------------- SESSIONS ----------------
+// ==========================================
+// SOLVE HISTORY
+// ==========================================
+
+function renderHistory() {
+    const container = $("solveRows");
+    container.innerHTML = "";
+
+    const all = solves();
+
+    if (!all.length) {
+        container.textContent = "No solves yet.";
+        return;
+    }
+
+    all.slice().reverse().forEach((solve, index) => {
+        const row = document.createElement("div");
+        row.className = "solve-row";
+
+        const number = all.length - index;
+
+        const left = document.createElement("span");
+        left.textContent = "#" + number;
+
+        const right = document.createElement("strong");
+        right.textContent = formatTime(solve.time);
+
+        row.append(left, right);
+        container.appendChild(row);
+    });
+}
+
+// ==========================================
+// SESSIONS
+// ==========================================
 
 function updateSessions() {
     const select = $("sessionSelect");
@@ -376,45 +512,59 @@ function updateSessions() {
 
     sessions.forEach((session, index) => {
         const option = document.createElement("option");
+
         option.value = index;
         option.textContent = session.name;
+
         select.appendChild(option);
     });
 
     select.value = currentSession;
+    $("sideSessionName").textContent =
+        sessions[currentSession].name;
 }
 
 $("sessionSelect").addEventListener("change", e => {
     currentSession = Number(e.target.value);
+
+    updateSessions();
     updateStats();
 });
 
-$("newSessionBtn").onclick = () => {
-    const name = prompt("Session name:");
+$("newSessionBtn").addEventListener("click", () => {
+    const name = prompt("Enter a session name:");
 
-    if (!name) return;
+    if (!name || !name.trim()) return;
 
-    sessions.push({ name, solves: [] });
+    sessions.push({
+        name: name.trim(),
+        solves: []
+    });
+
     currentSession = sessions.length - 1;
 
     saveData();
     updateSessions();
     updateStats();
-};
+});
 
-$("renameSessionBtn").onclick = () => {
-    const name = prompt("New session name:", sessions[currentSession].name);
+$("renameSessionBtn").addEventListener("click", () => {
+    const name = prompt(
+        "New session name:",
+        sessions[currentSession].name
+    );
 
-    if (!name) return;
+    if (!name || !name.trim()) return;
 
-    sessions[currentSession].name = name;
+    sessions[currentSession].name = name.trim();
+
     saveData();
     updateSessions();
-};
+});
 
-$("deleteSessionBtn").onclick = () => {
-    if (sessions.length === 1) {
-        alert("You need at least one session.");
+$("deleteSessionBtn").addEventListener("click", () => {
+    if (sessions.length <= 1) {
+        alert("You must keep at least one session.");
         return;
     }
 
@@ -426,42 +576,61 @@ $("deleteSessionBtn").onclick = () => {
     saveData();
     updateSessions();
     updateStats();
-};
+});
 
-$("clearBtn").onclick = () => {
-    if (!confirm("Clear all solves in this session?")) return;
+$("clearBtn").addEventListener("click", () => {
+    if (!confirm("Delete all solves in this session?")) return;
 
     sessions[currentSession].solves = [];
+
     saveData();
     updateStats();
-};
+});
 
-// ---------------- CSV EXPORT ----------------
+// ==========================================
+// CSV EXPORT
+// ==========================================
 
-$("exportBtn").onclick = () => {
-    const solves = currentSolves();
+$("exportBtn").addEventListener("click", () => {
+    const all = solves();
 
-    const csv = [
-        "Solve,Time,Date",
-        ...solves.map((s, i) =>
-            `${i + 1},${s.time},${new Date(s.date).toISOString()}`
-        )
-    ].join("\n");
+    const rows = [
+        ["Solve", "Time (ms)", "Date", "Type", "Cross", "F2L", "OLL", "PLL"]
+    ];
 
-    const blob = new Blob([csv], { type: "text/csv" });
+    all.forEach((solve, index) => {
+        rows.push([
+            index + 1,
+            solve.time === Infinity ? "DNF" : solve.time,
+            new Date(solve.date).toISOString(),
+            solve.type || "normal",
+            ...(solve.splits || ["", "", "", ""])
+        ]);
+    });
+
+    const csv = rows.map(row =>
+        row.map(value => `"${value ?? ""}"`).join(",")
+    ).join("\n");
+
+    const blob = new Blob([csv], {
+        type: "text/csv;charset=utf-8;"
+    });
+
     const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
 
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "cube-solves.csv";
-    a.click();
+    link.href = url;
+    link.download = "cube-solves.csv";
+    link.click();
 
     URL.revokeObjectURL(url);
-};
+});
 
-// ---------------- STARTUP ----------------
+// ==========================================
+// STARTUP
+// ==========================================
 
 updateSessions();
 updateStats();
+resetStepTimer();
 newScramble();
-resetCFOP();
