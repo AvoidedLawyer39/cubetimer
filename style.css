@@ -155,7 +155,7 @@ body {
 }
 
 .scramble {
-    width: 90%;
+    width: 100%;
     max-width: 850px;
     margin: 12px auto 0;
     display: flex;
@@ -168,7 +168,7 @@ body {
 }
 
 .scramble-text {
-    font-size: 21px;
+    font-size: 32px;
     font-weight: 600;
     letter-spacing: 1px;
     text-align: center;
