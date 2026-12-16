@@ -46,6 +46,7 @@ function stopTimer() {
     timerDisplay.textContent = formatTime(elapsed);
 
     timerDisplay.classList.remove("running", "ready");
+    document.body.classList.remove("preparing");
 }
 
 function resetTimer() {
@@ -83,6 +84,7 @@ document.addEventListener("keydown", (event) => {
         if (spaceDown && state === "idle") {
             ready = true;
             timerDisplay.classList.add("ready");
+            document.body.classList.add("preparing");
         }
     }, 350);
 });
@@ -103,6 +105,7 @@ document.addEventListener("keyup", (event) => {
     } else {
         ready = false;
         timerDisplay.classList.remove("ready");
+        document.body.classList.remove("preparing");
     }
 });
 
@@ -110,7 +113,9 @@ window.addEventListener("blur", () => {
     spaceDown = false;
     ready = false;
     clearTimeout(holdTimeout);
+
     timerDisplay.classList.remove("ready");
+    document.body.classList.remove("preparing");
 });
 
 async function generateScramble() {
