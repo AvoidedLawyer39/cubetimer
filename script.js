@@ -10,61 +10,61 @@ const cubeMap = document.getElementById("cubeMap");
 let state = "idle";
 let startTime = 0;
 let elapsed = 0;
-let animationFrame = null;
+let frame = null;
 let holdTimeout = null;
 let spaceDown = false;
 let ready = false;
 
-function formatTime(milliseconds) {
-    return (milliseconds / 1000).toFixed(2);
+function formatTime(ms) {
+    return (ms / 1000).toFixed(2);
 }
 
-function updateTimer() {
+function tick() {
     if (state !== "running") return;
 
     elapsed = performance.now() - startTime;
     timerDisplay.textContent = formatTime(elapsed);
 
-    animationFrame = requestAnimationFrame(updateTimer);
+    frame = requestAnimationFrame(tick);
 }
 
 function startTimer() {
     state = "running";
-    startTime = performance.now() - elapsed;
+    startTime = performance.now();
 
     timerDisplay.classList.remove("ready");
     timerDisplay.classList.add("running");
 
-    updateTimer();
+    tick();
 }
 
 function stopTimer() {
     state = "stopped";
-
-    cancelAnimationFrame(animationFrame);
+    cancelAnimationFrame(frame);
 
     elapsed = performance.now() - startTime;
     timerDisplay.textContent = formatTime(elapsed);
 
-    timerDisplay.classList.remove("ready", "running");
+    timerDisplay.classList.remove("running", "ready");
 }
 
 function resetTimer() {
     state = "idle";
     elapsed = 0;
 
-    cancelAnimationFrame(animationFrame);
+    cancelAnimationFrame(frame);
 
     timerDisplay.textContent = "0.00";
-    timerDisplay.classList.remove("ready", "running");
+    timerDisplay.classList.remove("running", "ready");
 }
 
-function handleSpaceDown(event) {
-    if (event.code !== "Space" || event.repeat) return;
+document.addEventListener("keydown", (event) => {
+    if (event.code !== "Space") return;
 
     event.preventDefault();
 
-    if (spaceDown) return;
+    if (event.repeat || spaceDown) return;
+
     spaceDown = true;
 
     if (state === "running") {
@@ -77,26 +77,24 @@ function handleSpaceDown(event) {
         return;
     }
 
-    if (state === "idle") {
-        ready = false;
+    ready = false;
 
-        holdTimeout = setTimeout(() => {
-            if (spaceDown && state === "idle") {
-                ready = true;
-                timerDisplay.classList.add("ready");
-            }
-        }, 350);
-    }
-}
+    holdTimeout = setTimeout(() => {
+        if (spaceDown && state === "idle") {
+            ready = true;
+            timerDisplay.classList.add("ready");
+        }
+    }, 350);
+});
 
-function handleSpaceUp(event) {
+document.addEventListener("keyup", (event) => {
     if (event.code !== "Space") return;
 
     event.preventDefault();
 
     if (!spaceDown) return;
-    spaceDown = false;
 
+    spaceDown = false;
     clearTimeout(holdTimeout);
 
     if (state === "idle" && ready) {
@@ -106,10 +104,7 @@ function handleSpaceUp(event) {
         ready = false;
         timerDisplay.classList.remove("ready");
     }
-}
-
-document.addEventListener("keydown", handleSpaceDown);
-document.addEventListener("keyup", handleSpaceUp);
+});
 
 window.addEventListener("blur", () => {
     spaceDown = false;
@@ -130,7 +125,7 @@ async function generateScramble() {
         cubeMap.setAttribute("scramble", scrambleString);
     } catch (error) {
         scrambleText.textContent = "Couldn't generate scramble.";
-        console.error("Scramble error:", error);
+        console.error(error);
     }
 
     newScrambleButton.disabled = false;
