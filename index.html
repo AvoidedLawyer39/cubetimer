@@ -1,78 +1,143 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f6f8">
-  <title>CubeTimer</title>
+  <title>cube timer</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="#"><span class="brand-mark">▦</span> CubeTimer</a>
-    <div class="top-actions">
-      <label class="session-label" for="sessionSelect">SESSION</label>
-      <select id="sessionSelect" aria-label="Current session"></select>
-      <button id="newSessionBtn" class="small-btn" title="Create session">＋</button>
-      <button id="renameSessionBtn" class="small-btn" title="Rename session">✎</button>
-      <button id="deleteSessionBtn" class="small-btn danger-text" title="Delete session">×</button>
+
+<header>
+  <b>cube timer</b>
+  <select id="pageSelect">
+    <option value="timer">Timer</option>
+    <option value="cfop">CFOP Timer</option>
+    <option value="stats">Times & Stats</option>
+    <option value="settings">Settings</option>
+  </select>
+</header>
+
+<main>
+
+<section id="timerPage" class="page active">
+  <div class="scramble-row">
+    <div>
+      <small>3x3 SCRAMBLE</small>
+      <div id="scramble" class="scramble"></div>
+      <button id="newScrambleBtn">new scramble ↻</button>
     </div>
-  </header>
+    <div class="cube-picture">
+      <small>GREEN FRONT / WHITE TOP</small>
+      <svg id="cubeSvg" viewBox="0 0 280 230"></svg>
+    </div>
+  </div>
 
-  <main class="layout">
-    <section class="timer-panel panel">
-      <div class="scramble-head">
-        <span class="eyebrow">3×3×3 SCRAMBLE</span>
-        <button id="newScrambleBtn" class="text-btn">↻ New scramble</button>
-      </div>
-      <div id="scramble" class="scramble" aria-live="polite">Loading scramble…</div>
+  <div class="timer-area">
+    <div id="timer" class="timer">0.00</div>
+    <p id="timerHint">HOLD SPACE, THEN RELEASE TO START</p>
+    <button id="touchTimerBtn">tap to start</button>
+  </div>
+  <div id="message"></div>
+</section>
 
-      <div class="timer-area">
-        <div id="timer" class="timer" role="timer" aria-live="off">0.00</div>
-        <div id="timerHint" class="timer-hint">HOLD SPACE TO READY · RELEASE TO START</div>
-        <button id="touchTimerBtn" class="touch-timer">TAP TO START</button>
-      </div>
+<section id="cfopPage" class="page">
+  <h2>CFOP timer</h2>
+  <p>Press space to start, then after each step.</p>
 
-      <div class="timer-bottom">
-        <div class="inspection-control">
-          <label class="switch-line">
-            <input id="inspectionToggle" type="checkbox" checked>
-            <span class="switch"></span>
-            <span>15-second inspection</span>
-          </label>
-        </div>
-        <div class="keyboard-note"><kbd>SPACE</kbd> start / stop <span>·</span> <kbd>ESC</kbd> reset</div>
-      </div>
-      <div id="message" class="message" role="status"></div>
-    </section>
+  <div class="scramble-row">
+    <div>
+      <small>SCRAMBLE</small>
+      <div id="cfopScramble" class="scramble"></div>
+      <button id="cfopNewScramble">new ↻</button>
+    </div>
+  </div>
 
-    <section class="stats-grid">
-      <article class="stat-card panel"><span>BEST</span><strong id="bestStat">—</strong></article>
-      <article class="stat-card panel"><span>MEAN</span><strong id="meanStat">—</strong></article>
-      <article class="stat-card panel"><span>AO5</span><strong id="ao5Stat">—</strong></article>
-      <article class="stat-card panel"><span>AO12</span><strong id="ao12Stat">—</strong></article>
-    </section>
+  <div class="timer-area">
+    <div id="cfopTimer" class="timer">0.00</div>
+    <p id="cfopHint">SPACE TO START</p>
+    <button id="cfopTouchBtn">start CFOP solve</button>
+  </div>
 
-    <section class="panel history-panel">
-      <div class="section-heading">
-        <div><span class="eyebrow">YOUR SESSION</span><h2>Times</h2></div>
-        <div class="history-actions">
-          <button id="exportBtn" class="outline-btn">Export CSV</button>
-          <button id="clearBtn" class="outline-btn danger-outline">Clear</button>
-        </div>
-      </div>
-      <div class="chart-wrap"><canvas id="chart" aria-label="Solve times graph"></canvas><div id="chartEmpty" class="chart-empty">Your solve graph will appear here.</div></div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>#</th><th>TIME</th><th>AO5</th><th>AO12</th><th>SCRAMBLE</th><th></th></tr></thead>
-          <tbody id="solveRows"><tr><td colspan="6" class="empty-row">No solves yet. Start the timer!</td></tr></tbody>
-        </table>
-      </div>
-      <p class="footnote">Times are saved in this browser on this device. Clearing browser data may erase them.</p>
-    </section>
-  </main>
+  <div class="split-grid">
+    <div class="split">CROSS<strong id="splitCross">—</strong></div>
+    <div class="split">F2L<strong id="splitF2L">—</strong></div>
+    <div class="split">OLL<strong id="splitOLL">—</strong></div>
+    <div class="split">PLL<strong id="splitPLL">—</strong></div>
+  </div>
+  <p id="cfopMessage"></p>
+</section>
 
-  <footer>CubeTimer · A simple, local speedcubing timer</footer>
-  <script src="script.js"></script>
+<section id="statsPage" class="page">
+  <h2>times & stats</h2>
+
+  <div class="session-bar">
+    <select id="sessionSelect"></select>
+    <button id="newSessionBtn">+ new</button>
+    <button id="renameSessionBtn">rename</button>
+    <button id="deleteSessionBtn">delete</button>
+  </div>
+
+  <div class="stats-grid">
+    <div>BEST<strong id="bestStat">—</strong></div>
+    <div>MEAN<strong id="meanStat">—</strong></div>
+    <div>AO3<strong id="ao3Stat">—</strong></div>
+    <div>AO5<strong id="ao5Stat">—</strong></div>
+    <div>AO12<strong id="ao12Stat">—</strong></div>
+  </div>
+
+  <h3>solve graph</h3>
+  <div class="chart-wrap">
+    <canvas id="chart"></canvas>
+    <div id="chartEmpty">Your graph will show up here.</div>
+  </div>
+
+  <h3>3x3 solves</h3>
+  <button id="exportBtn">export CSV</button>
+  <button id="clearBtn">clear</button>
+
+  <table>
+    <thead>
+      <tr>
+        <th>#</th><th>TIME</th><th>AO5</th><th>AO12</th><th>SCRAMBLE</th><th></th>
+      </tr>
+    </thead>
+    <tbody id="solveRows"></tbody>
+  </table>
+
+  <h3>CFOP solves</h3>
+  <table>
+    <thead>
+      <tr><th>#</th><th>TOTAL</th><th>CROSS</th><th>F2L</th><th>OLL</th><th>PLL</th></tr>
+    </thead>
+    <tbody id="cfopRows"></tbody>
+  </table>
+</section>
+
+<section id="settingsPage" class="page">
+  <h2>settings</h2>
+
+  <div class="setting-row">
+    <div>
+      <b>15-second inspection</b>
+      <p>Turn inspection on or off.</p>
+    </div>
+    <label>
+      <input type="checkbox" id="inspectionToggle">
+      ON
+    </label>
+  </div>
+
+  <p>
+    Inspection rules: after 15 seconds, +2.
+    After 17 seconds, DNF.
+  </p>
+</section>
+
+</main>
+
+<footer>made for cubing :)</footer>
+<script src="script.js"></script>
 </body>
 </html>
