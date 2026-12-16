@@ -36,7 +36,11 @@ function loadSolves() {
 }
 
 function saveSolves() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(solves));
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(solves));
+    } catch (error) {
+        console.error("Could not save solves:", error);
+    }
 }
 
 function formatTime(ms) {
@@ -52,8 +56,6 @@ function displaySolveTime(solve) {
 }
 
 function average(values) {
-    if (values.length === 0) return null;
-
     const sorted = [...values].sort((a, b) => a - b);
 
     if (sorted.length >= 5) {
@@ -61,47 +63,51 @@ function average(values) {
         sorted.pop();
     }
 
-    const total = sorted.reduce((sum, value) => sum + value, 0);
-    return total / sorted.length;
+    return sorted.reduce((sum, value) => sum + value, 0) / sorted.length;
 }
 
 function renderSolves() {
     solveCount.textContent = solves.length;
-
     recentList.innerHTML = "";
 
     if (solves.length === 0) {
-        recentList.innerHTML = '<p class="no-solves">No solves yet</p>';
-    } else {
-        [...solves].reverse().forEach((solve, reversedIndex) => {
-            const originalIndex = solves.length - 1 - reversedIndex;
+        const empty = document.createElement("p");
+        empty.className = "no-solves";
+        empty.textContent = "No solves yet";
+        recentList.appendChild(empty);
 
-            const row = document.createElement("div");
-            row.className = "solve-row";
-            row.innerHTML = `
-                <span class="solve-number">${originalIndex + 1}</span>
-                <span class="solve-time">${displaySolveTime(solve)}</span>
-            `;
-
-            if (solve.plusTwo) {
-                row.querySelector(".solve-time").classList.add("solve-penalty");
-            }
-
-            row.addEventListener("click", () => editSolve(originalIndex));
-
-            recentList.appendChild(row);
-        });
-    }
-
-    const times = solves.map(getSolveTime);
-
-    if (times.length === 0) {
         bestTime.textContent = "--";
         meanTime.textContent = "--";
         ao5Display.textContent = "--";
         ao12Display.textContent = "--";
         return;
     }
+
+    [...solves].reverse().forEach((solve, reversedIndex) => {
+        const originalIndex = solves.length - 1 - reversedIndex;
+
+        const row = document.createElement("div");
+        row.className = "solve-row";
+
+        const number = document.createElement("span");
+        number.className = "solve-number";
+        number.textContent = originalIndex + 1;
+
+        const time = document.createElement("span");
+        time.className = "solve-time";
+        time.textContent = displaySolveTime(solve);
+
+        if (solve.plusTwo) {
+            time.classList.add("solve-penalty");
+        }
+
+        row.append(number, time);
+        row.addEventListener("click", () => editSolve(originalIndex));
+
+        recentList.appendChild(row);
+    });
+
+    const times = solves.map(getSolveTime);
 
     bestTime.textContent = formatTime(Math.min(...times));
 
@@ -121,7 +127,7 @@ function editSolve(index) {
     const solve = solves[index];
 
     const choice = prompt(
-        `Solve: ${displaySolveTime(solve)}\n\nType +2 to add/remove a 2-second penalty.\nType DELETE to remove this time.\n\nPress Cancel to do nothing.`
+        `Solve: ${displaySolveTime(solve)}\n\nType +2 to add/remove a 2-second penalty.\nType DELETE to remove this time.\n\nCancel to do nothing.`
     );
 
     if (choice === null) return;
@@ -131,7 +137,7 @@ function editSolve(index) {
     if (command === "+2") {
         solve.plusTwo = !solve.plusTwo;
     } else if (command === "DELETE") {
-        if (!confirm("Delete this solve permanently?")) return;
+        if (!confirm("Delete this solve?")) return;
         solves.splice(index, 1);
     } else {
         return;
@@ -168,12 +174,15 @@ function startTimer() {
     timerDisplay.classList.remove("ready");
     timerDisplay.classList.add("running");
 
+    document.body.classList.add("preparing");
+
     tick();
 }
 
 function stopTimer() {
-    state = "stopped";
+    if (state !== "running") return;
 
+    state = "stopped";
     cancelAnimationFrame(frame);
 
     elapsed = performance.now() - startTime;
@@ -183,6 +192,14 @@ function stopTimer() {
     document.body.classList.remove("preparing");
 
     addSolve(elapsed);
+}
+
+function resetForNextSolve() {
+    state = "idle";
+    elapsed = 0;
+
+    timerDisplay.textContent = "0.00";
+    timerDisplay.classList.remove("running", "ready");
 }
 
 function beginHold() {
@@ -211,11 +228,9 @@ document.addEventListener("keydown", (event) => {
         return;
     }
 
-    // The next hold after a solve starts a new attempt directly.
+    // A single new hold begins the next attempt after a stopped solve.
     if (state === "stopped") {
-        state = "idle";
-        elapsed = 0;
-        timerDisplay.textContent = "0.00";
+        resetForNextSolve();
     }
 
     if (state === "idle") {
@@ -245,12 +260,14 @@ document.addEventListener("keyup", (event) => {
 
 window.addEventListener("blur", () => {
     spaceDown = false;
-    ready = false;
-
     clearTimeout(holdTimeout);
 
-    timerDisplay.classList.remove("ready");
-    document.body.classList.remove("preparing");
+    // Don't interrupt or hide the interface if a solve is already running.
+    if (state !== "running") {
+        ready = false;
+        timerDisplay.classList.remove("ready");
+        document.body.classList.remove("preparing");
+    }
 });
 
 async function generateScramble() {
@@ -265,7 +282,7 @@ async function generateScramble() {
         cubeMap.setAttribute("scramble", scrambleString);
     } catch (error) {
         scrambleText.textContent = "Couldn't generate scramble.";
-        console.error(error);
+        console.error("Scramble error:", error);
     }
 
     newScrambleButton.disabled = false;
