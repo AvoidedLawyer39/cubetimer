@@ -2,30 +2,73 @@
 import { randomScrambleForEvent } from "https://cdn.cubing.net/v0/js/cubing/scramble";
 import "https://cdn.cubing.net/v0/js/scramble-display";
 
-const timerDisplay = document.getElementById("timer");
-const scrambleText = document.getElementById("scrambleText");
-const newScrambleButton = document.getElementById("newScramble");
-const cubeMap = document.getElementById("cubeMap");
+const $ = id => document.getElementById(id);
 
-const solveCount = document.getElementById("solveCount");
-const bestTime = document.getElementById("bestTime");
-const meanTime = document.getElementById("meanTime");
-const ao5Display = document.getElementById("ao5");
-const ao12Display = document.getElementById("ao12");
-const currentSessionName = document.getElementById("currentSessionName");
+const timerDisplay = $("timer");
+const scrambleText = $("scrambleText");
+const newScrambleButton = $("newScramble");
+const cubeMap = $("cubeMap");
 
-const createSessionModal = document.getElementById("createSessionModal");
-const sessionsModal = document.getElementById("sessionsModal");
-const solvesModal = document.getElementById("solvesModal");
-const renameSessionModal = document.getElementById("renameSessionModal");
+const solveCount = $("solveCount");
+const bestTime = $("bestTime");
+const meanTime = $("meanTime");
+const ao5Display = $("ao5");
+const ao12Display = $("ao12");
+const currentSessionName = $("currentSessionName");
 
-const newSessionNameInput = document.getElementById("newSessionName");
-const renameSessionNameInput = document.getElementById("renameSessionName");
-const sessionsList = document.getElementById("sessionsList");
-const solvesModalList = document.getElementById("solvesModalList");
+const createSessionModal = $("createSessionModal");
+const sessionsModal = $("sessionsModal");
+const solvesModal = $("solvesModal");
+const renameSessionModal = $("renameSessionModal");
+
+const newSessionNameInput = $("newSessionName");
+const renameSessionNameInput = $("renameSessionName");
+const sessionsList = $("sessionsList");
+const solvesModalList = $("solvesModalList");
 
 const STORAGE_KEY = "cubeTimerSessions";
 const OLD_STORAGE_KEY = "cubeTimerSolves";
+
+function createId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function loadSessions() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+
+        if (Array.isArray(saved)) {
+            const valid = saved
+                .filter(session => session && typeof session === "object")
+                .map(session => ({
+                    id: session.id || createId(),
+                    name: String(session.name || "Untitled Session"),
+                    solves: Array.isArray(session.solves) ? session.solves : []
+                }));
+
+            if (valid.length > 0) return valid;
+        }
+    } catch (error) {
+        console.error("Could not load sessions:", error);
+    }
+
+    let oldSolves = [];
+
+    try {
+        const oldData = JSON.parse(localStorage.getItem(OLD_STORAGE_KEY));
+        if (Array.isArray(oldData)) oldSolves = oldData;
+    } catch {
+        oldSolves = [];
+    }
+
+    const firstSession = {
+        id: createId(),
+        name: "Default",
+        solves: oldSolves
+    };
+
+    return [firstSession];
+}
 
 let sessions = loadSessions();
 let activeSessionId = sessions[0].id;
@@ -38,50 +81,6 @@ let frame = null;
 let holdTimeout = null;
 let spaceDown = false;
 let ready = false;
-
-function createId() {
-    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-}
-
-function loadSessions() {
-    try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-
-        if (Array.isArray(saved) && saved.length > 0) {
-            return saved.map(session => ({
-                id: session.id || createId(),
-                name: session.name || "Untitled Session",
-                solves: Array.isArray(session.solves) ? session.solves : []
-            }));
-        }
-    } catch (error) {
-        console.error("Could not load sessions:", error);
-    }
-
-    // Bring over existing solves from the old timer version.
-    let oldSolves = [];
-
-    try {
-        const oldData = JSON.parse(localStorage.getItem(OLD_STORAGE_KEY));
-        if (Array.isArray(oldData)) oldSolves = oldData;
-    } catch {
-        oldSolves = [];
-    }
-
-    const defaultSession = {
-        id: createId(),
-        name: "Default",
-        solves: oldSolves
-    };
-
-    try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify([defaultSession]));
-    } catch (error) {
-        console.error("Could not create default session:", error);
-    }
-
-    return [defaultSession];
-}
 
 function getActiveSession() {
     return sessions.find(session => session.id === activeSessionId) || sessions[0];
@@ -96,6 +95,7 @@ function saveSessions() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
     } catch (error) {
         console.error("Could not save sessions:", error);
+        alert("Your sessions could not be saved. Check your browser storage settings.");
     }
 }
 
@@ -152,6 +152,18 @@ function renderStats() {
         : "--";
 }
 
+function openModal(modal) {
+    document.querySelectorAll(".modal-overlay").forEach(item => {
+        item.classList.remove("open");
+    });
+
+    modal.classList.add("open");
+}
+
+function closeModal(modal) {
+    modal.classList.remove("open");
+}
+
 function renderSolves() {
     const solves = getSolves();
     solvesModalList.innerHTML = "";
@@ -178,20 +190,16 @@ function renderSolves() {
         time.className = "solve-time";
         time.textContent = displaySolveTime(solve);
 
-        if (solve.plusTwo) {
-            time.classList.add("solve-penalty");
-        }
+        if (solve.plusTwo) time.classList.add("solve-penalty");
 
         const actions = document.createElement("div");
         actions.className = "solve-actions";
 
         const penaltyButton = document.createElement("button");
-        penaltyButton.className = "solve-action penalty-button";
         penaltyButton.type = "button";
+        penaltyButton.className = "solve-action";
         penaltyButton.textContent = solve.plusTwo ? "−2" : "+2";
-        penaltyButton.title = solve.plusTwo
-            ? "Remove 2-second penalty"
-            : "Add 2-second penalty";
+        penaltyButton.title = solve.plusTwo ? "Remove penalty" : "Add 2-second penalty";
 
         penaltyButton.addEventListener("click", () => {
             solve.plusTwo = !solve.plusTwo;
@@ -201,8 +209,8 @@ function renderSolves() {
         });
 
         const deleteButton = document.createElement("button");
-        deleteButton.className = "solve-action delete-button";
         deleteButton.type = "button";
+        deleteButton.className = "solve-action delete-button";
         deleteButton.textContent = "×";
         deleteButton.title = "Delete solve";
 
@@ -219,14 +227,6 @@ function renderSolves() {
         row.append(number, time, actions);
         solvesModalList.appendChild(row);
     });
-}
-
-function openModal(modal) {
-    modal.classList.add("open");
-}
-
-function closeModal(modal) {
-    modal.classList.remove("open");
 }
 
 function renderSessionsList() {
@@ -249,9 +249,8 @@ function renderSessionsList() {
 
         const count = document.createElement("div");
         count.className = "session-item-count";
-        count.textContent = session.solves.length + (
-            session.solves.length === 1 ? " solve" : " solves"
-        );
+        count.textContent = session.solves.length +
+            (session.solves.length === 1 ? " solve" : " solves");
 
         info.append(name, count);
 
@@ -259,6 +258,7 @@ function renderSessionsList() {
         actions.className = "session-item-actions";
 
         const openButton = document.createElement("button");
+        openButton.type = "button";
         openButton.textContent = session.id === activeSessionId ? "Current" : "Open";
         openButton.disabled = session.id === activeSessionId;
 
@@ -270,18 +270,19 @@ function renderSessionsList() {
         });
 
         const renameButton = document.createElement("button");
+        renameButton.type = "button";
         renameButton.textContent = "Rename";
 
         renameButton.addEventListener("click", () => {
             renameTargetId = session.id;
             renameSessionNameInput.value = session.name;
-            closeModal(sessionsModal);
             openModal(renameSessionModal);
             renameSessionNameInput.focus();
             renameSessionNameInput.select();
         });
 
         const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
         deleteButton.textContent = "Delete";
 
         deleteButton.addEventListener("click", () => {
@@ -290,9 +291,7 @@ function renderSessionsList() {
                 return;
             }
 
-            if (!confirm('Delete the session "' + session.name + '" and all its solves?')) {
-                return;
-            }
+            if (!confirm('Delete "' + session.name + '" and all its solves?')) return;
 
             sessions = sessions.filter(item => item.id !== session.id);
 
@@ -346,14 +345,12 @@ function renameSession() {
     }
 
     const session = sessions.find(item => item.id === renameTargetId);
-
     if (!session) return;
 
     session.name = name;
 
     saveSessions();
     renderStats();
-
     closeModal(renameSessionModal);
     renderSessionsList();
 }
@@ -374,7 +371,6 @@ function tick() {
 
     elapsed = performance.now() - startTime;
     timerDisplay.textContent = formatTime(elapsed);
-
     frame = requestAnimationFrame(tick);
 }
 
@@ -384,7 +380,6 @@ function startTimer() {
 
     timerDisplay.classList.remove("ready");
     timerDisplay.classList.add("running");
-
     document.body.classList.add("preparing");
 
     tick();
@@ -426,12 +421,15 @@ function beginHold() {
     }, 350);
 }
 
-document.addEventListener("keydown", (event) => {
+document.addEventListener("keydown", event => {
     if (event.code !== "Space") return;
 
     event.preventDefault();
 
     if (event.repeat || spaceDown) return;
+
+    // Don't start the timer while typing in a popup.
+    if (event.target instanceof HTMLInputElement) return;
 
     spaceDown = true;
 
@@ -440,16 +438,12 @@ document.addEventListener("keydown", (event) => {
         return;
     }
 
-    if (state === "stopped") {
-        resetForNextSolve();
-    }
+    if (state === "stopped") resetForNextSolve();
 
-    if (state === "idle") {
-        beginHold();
-    }
+    if (state === "idle") beginHold();
 });
 
-document.addEventListener("keyup", (event) => {
+document.addEventListener("keyup", event => {
     if (event.code !== "Space") return;
 
     event.preventDefault();
@@ -498,50 +492,48 @@ async function generateScramble() {
     newScrambleButton.disabled = false;
 }
 
-/* Buttons */
+/* Session manager buttons */
 
-document.getElementById("saveNewSession").addEventListener("click", () => {
+$("saveNewSession").addEventListener("click", () => {
     newSessionNameInput.value = "";
     openModal(createSessionModal);
     newSessionNameInput.focus();
 });
 
-document.getElementById("confirmNewSession").addEventListener("click", createNewSession);
+$("confirmNewSession").addEventListener("click", createNewSession);
 
-document.getElementById("viewSessions").addEventListener("click", () => {
+$("viewSessions").addEventListener("click", () => {
     renderSessionsList();
     openModal(sessionsModal);
 });
 
-document.getElementById("viewSolves").addEventListener("click", () => {
-    document.getElementById("solvesModalTitle").textContent =
-        "Solves — " + getActiveSession().name;
-
+$("viewSolves").addEventListener("click", () => {
+    $("solvesModalTitle").textContent = "Solves — " + getActiveSession().name;
     renderSolves();
     openModal(solvesModal);
 });
 
-document.getElementById("confirmRename").addEventListener("click", renameSession);
+$("confirmRename").addEventListener("click", renameSession);
+
+/* Scramble button */
 
 newScrambleButton.addEventListener("click", generateScramble);
 
-/* Close buttons and clicking outside popups */
+/* Modal close buttons */
 
 document.querySelectorAll("[data-close]").forEach(button => {
     button.addEventListener("click", () => {
-        closeModal(document.getElementById(button.dataset.close));
+        closeModal($(button.dataset.close));
     });
 });
 
 document.querySelectorAll(".modal-overlay").forEach(overlay => {
     overlay.addEventListener("click", event => {
-        if (event.target === overlay) {
-            closeModal(overlay);
-        }
+        if (event.target === overlay) closeModal(overlay);
     });
 });
 
-/* Enter key submits popup forms */
+/* Enter key support */
 
 newSessionNameInput.addEventListener("keydown", event => {
     if (event.key === "Enter") createNewSession();
@@ -551,5 +543,6 @@ renameSessionNameInput.addEventListener("keydown", event => {
     if (event.key === "Enter") renameSession();
 });
 
+saveSessions();
 renderStats();
 generateScramble();
