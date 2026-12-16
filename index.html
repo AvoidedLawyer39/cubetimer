@@ -2,142 +2,126 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>cube timer</title>
-  <link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cube Timer</title>
+    <link rel="stylesheet" href="style.css">
+
+    <script type="module"
+        src="https://cdn.cubing.net/v0/js/scramble-display">
+    </script>
 </head>
 <body>
 
 <header>
-  <b>cube timer</b>
-  <select id="pageSelect">
-    <option value="timer">Timer</option>
-    <option value="cfop">CFOP Timer</option>
-    <option value="stats">Times & Stats</option>
-    <option value="settings">Settings</option>
-  </select>
+    <div class="brand">cube timer</div>
+    <select id="pageSelect">
+        <option value="timer">Timer</option>
+        <option value="cfop">CFOP Timer</option>
+        <option value="stats">Statistics</option>
+        <option value="settings">Settings</option>
+    </select>
 </header>
 
 <main>
 
-<section id="timerPage" class="page active">
-  <div class="scramble-row">
-    <div>
-      <small>3x3 SCRAMBLE</small>
-      <div id="scramble" class="scramble"></div>
-      <button id="newScrambleBtn">new scramble ↻</button>
-    </div>
-    <div class="cube-picture">
-      <small>GREEN FRONT / WHITE TOP</small>
-      <svg id="cubeSvg" viewBox="0 0 280 230"></svg>
-    </div>
-  </div>
+    <!-- NORMAL TIMER -->
+    <section id="timerPage" class="page">
+        <div class="scramble-area">
+            <div id="scramble" class="scramble"></div>
+            <scramble-display id="cubeMap"></scramble-display>
+            <button id="newScrambleBtn">New scramble</button>
+        </div>
 
-  <div class="timer-area">
-    <div id="timer" class="timer">0.00</div>
-    <p id="timerHint">HOLD SPACE, THEN RELEASE TO START</p>
-    <button id="touchTimerBtn">tap to start</button>
-  </div>
-  <div id="message"></div>
-</section>
+        <div class="timer-area">
+            <div id="timer" class="timer">0.00</div>
+            <div id="timerHint" class="hint">Press SPACE to start</div>
+            <button id="touchTimerBtn" class="timer-button">START / STOP</button>
+            <div id="message" class="message"></div>
+        </div>
+    </section>
 
-<section id="cfopPage" class="page">
-  <h2>CFOP timer</h2>
-  <p>Press space to start, then after each step.</p>
+    <!-- CFOP TIMER -->
+    <section id="cfopPage" class="page">
+        <div class="scramble-area">
+            <div id="cfopScramble" class="scramble"></div>
+            <button id="cfopNewScramble">New scramble</button>
+        </div>
 
-  <div class="scramble-row">
-    <div>
-      <small>SCRAMBLE</small>
-      <div id="cfopScramble" class="scramble"></div>
-      <button id="cfopNewScramble">new ↻</button>
-    </div>
-  </div>
+        <div class="cfop-main">
+            <div id="cfopTimer" class="timer">0.00</div>
+            <div id="cfopHint" class="hint">Press SPACE to start</div>
+            <button id="cfopTouchBtn" class="timer-button">START / NEXT SPLIT</button>
+        </div>
 
-  <div class="timer-area">
-    <div id="cfopTimer" class="timer">0.00</div>
-    <p id="cfopHint">SPACE TO START</p>
-    <button id="cfopTouchBtn">start CFOP solve</button>
-  </div>
+        <div class="splits">
+            <div><span>Cross</span><strong id="splitCross">--</strong></div>
+            <div><span>F2L</span><strong id="splitF2L">--</strong></div>
+            <div><span>OLL</span><strong id="splitOLL">--</strong></div>
+            <div><span>PLL</span><strong id="splitPLL">--</strong></div>
+            <div><span>Total</span><strong id="splitTotal">--</strong></div>
+        </div>
+    </section>
 
-  <div class="split-grid">
-    <div class="split">CROSS<strong id="splitCross">—</strong></div>
-    <div class="split">F2L<strong id="splitF2L">—</strong></div>
-    <div class="split">OLL<strong id="splitOLL">—</strong></div>
-    <div class="split">PLL<strong id="splitPLL">—</strong></div>
-  </div>
-  <p id="cfopMessage"></p>
-</section>
+    <!-- STATISTICS -->
+    <section id="statsPage" class="page">
+        <div class="stats-top">
+            <h2>Statistics</h2>
+            <select id="sessionSelect"></select>
+        </div>
 
-<section id="statsPage" class="page">
-  <h2>times & stats</h2>
+        <div class="stats-grid">
+            <div class="stat"><span>Best</span><strong id="bestStat">--</strong></div>
+            <div class="stat"><span>Mean</span><strong id="meanStat">--</strong></div>
+            <div class="stat"><span>Ao3</span><strong id="ao3Stat">--</strong></div>
+            <div class="stat"><span>Ao5</span><strong id="ao5Stat">--</strong></div>
+            <div class="stat"><span>Ao12</span><strong id="ao12Stat">--</strong></div>
+            <div class="stat"><span>Solves</span><strong id="countStat">0</strong></div>
+        </div>
 
-  <div class="session-bar">
-    <select id="sessionSelect"></select>
-    <button id="newSessionBtn">+ new</button>
-    <button id="renameSessionBtn">rename</button>
-    <button id="deleteSessionBtn">delete</button>
-  </div>
+        <div class="stats-bottom">
+            <div class="history-area">
+                <h3>Recent solves</h3>
+                <div class="history-list" id="solveRows">
+                    No solves yet.
+                </div>
+            </div>
 
-  <div class="stats-grid">
-    <div>BEST<strong id="bestStat">—</strong></div>
-    <div>MEAN<strong id="meanStat">—</strong></div>
-    <div>AO3<strong id="ao3Stat">—</strong></div>
-    <div>AO5<strong id="ao5Stat">—</strong></div>
-    <div>AO12<strong id="ao12Stat">—</strong></div>
-  </div>
+            <div class="stats-actions">
+                <button id="newSessionBtn">New session</button>
+                <button id="renameSessionBtn">Rename session</button>
+                <button id="deleteSessionBtn">Delete session</button>
+                <button id="exportBtn">Export CSV</button>
+                <button id="clearBtn">Clear solves</button>
+            </div>
+        </div>
+    </section>
 
-  <h3>solve graph</h3>
-  <div class="chart-wrap">
-    <canvas id="chart"></canvas>
-    <div id="chartEmpty">Your graph will show up here.</div>
-  </div>
+    <!-- SETTINGS -->
+    <section id="settingsPage" class="page">
+        <h2>Settings</h2>
 
-  <h3>3x3 solves</h3>
-  <button id="exportBtn">export CSV</button>
-  <button id="clearBtn">clear</button>
+        <div class="setting-row">
+            <label for="inspectionToggle">Inspection</label>
+            <input type="checkbox" id="inspectionToggle">
+        </div>
 
-  <table>
-    <thead>
-      <tr>
-        <th>#</th><th>TIME</th><th>AO5</th><th>AO12</th><th>SCRAMBLE</th><th></th>
-      </tr>
-    </thead>
-    <tbody id="solveRows"></tbody>
-  </table>
+        <p class="setting-description">
+            When enabled, inspection starts before each solve.
+            15 seconds gives a +2 penalty. 17 seconds gives a DNF.
+        </p>
 
-  <h3>CFOP solves</h3>
-  <table>
-    <thead>
-      <tr><th>#</th><th>TOTAL</th><th>CROSS</th><th>F2L</th><th>OLL</th><th>PLL</th></tr>
-    </thead>
-    <tbody id="cfopRows"></tbody>
-  </table>
-</section>
-
-<section id="settingsPage" class="page">
-  <h2>settings</h2>
-
-  <div class="setting-row">
-    <div>
-      <b>15-second inspection</b>
-      <p>Turn inspection on or off.</p>
-    </div>
-    <label>
-      <input type="checkbox" id="inspectionToggle">
-      ON
-    </label>
-  </div>
-
-  <p>
-    Inspection rules: after 15 seconds, +2.
-    After 17 seconds, DNF.
-  </p>
-</section>
+        <div class="setting-row">
+            <label for="timerPrecision">Timer precision</label>
+            <select id="timerPrecision">
+                <option value="2">Hundredths</option>
+                <option value="3">Milliseconds</option>
+            </select>
+        </div>
+    </section>
 
 </main>
 
-<footer>made for cubing :)</footer>
 <script src="script.js"></script>
 </body>
 </html>
