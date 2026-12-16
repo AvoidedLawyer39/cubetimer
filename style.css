@@ -13,25 +13,8 @@ body {
     font-family: Arial, Helvetica, sans-serif;
 }
 
-.topbar {
-    height: 42px;
-    background: #d5aab2;
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    padding: 0 22px;
-}
-
-.menu-button {
-    border: none;
-    background: transparent;
-    font-size: 24px;
-    cursor: pointer;
-    color: #343b32;
-}
-
 .layout {
-    height: calc(100vh - 42px);
+    height: 100vh;
     display: grid;
     grid-template-columns: 225px 1fr;
 }
@@ -100,10 +83,8 @@ body {
 }
 
 .manager-button:hover {
-    background: rgba(255,255,255,0.55);
+    background: rgba(255,255,255,0.65);
 }
-
-/* Main timer */
 
 .main-area {
     min-width: 0;
@@ -302,7 +283,7 @@ scramble-display {
     filter: brightness(0.96);
 }
 
-/* Session list */
+/* Sessions list */
 
 .sessions-list {
     display: flex;
@@ -361,10 +342,9 @@ scramble-display {
     background: rgba(255,255,255,0.8);
 }
 
-.empty-sessions {
-    color: #718074;
-    font-size: 14px;
-    padding: 15px 0;
+.session-item-actions button:disabled {
+    opacity: 0.55;
+    cursor: default;
 }
 
 /* Solve list */
@@ -436,7 +416,6 @@ scramble-display {
 
 /* Hide everything except the timer during a solve */
 
-body.preparing .topbar,
 body.preparing .sidebar,
 body.preparing .cube-area,
 body.preparing .scramble {
@@ -444,11 +423,14 @@ body.preparing .scramble {
     pointer-events: none;
 }
 
-.topbar,
 .sidebar,
 .cube-area,
 .scramble {
     transition: opacity 0.15s ease;
+}
+
+body.preparing .modal-overlay {
+    display: none !important;
 }
 
 @media (max-width: 850px) {
@@ -519,9 +501,4 @@ body.preparing .scramble {
     .scramble-text {
         font-size: 15px;
     }
-}
-
-/* Hide open popups while the timer is running */
-body.preparing .modal-overlay {
-    display: none !important;
 }
