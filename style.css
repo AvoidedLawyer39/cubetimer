@@ -14,68 +14,24 @@ body {
 }
 
 .topbar {
-    height: 65px;
+    height: 42px;
     background: #d5aab2;
     display: flex;
+    justify-content: flex-end;
     align-items: center;
-    justify-content: center;
     padding: 0 22px;
-    position: relative;
-}
-
-.scramble {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    width: 75%;
-    max-width: 1000px;
-    background: rgba(255,255,255,0.2);
-    padding: 9px 14px;
-    border: 1px solid rgba(70,60,60,0.12);
-}
-
-.scramble-text {
-    font-size: 22px;
-    font-weight: 600;
-    letter-spacing: 1px;
-    text-align: center;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    flex: 1;
-    min-width: 0;
-}
-
-.new-scramble {
-    border: none;
-    background: transparent;
-    color: #343b32;
-    font-size: 25px;
-    cursor: pointer;
-    padding: 0 5px;
-}
-
-.new-scramble:hover {
-    transform: rotate(90deg);
-}
-
-.new-scramble:disabled {
-    opacity: 0.4;
 }
 
 .menu-button {
-    position: absolute;
-    right: 22px;
     border: none;
     background: transparent;
-    font-size: 25px;
+    font-size: 24px;
     cursor: pointer;
     color: #343b32;
 }
 
 .layout {
-    height: calc(100vh - 65px);
+    height: calc(100vh - 42px);
     display: grid;
     grid-template-columns: 225px 1fr;
 }
@@ -183,20 +139,61 @@ body {
 
 .main-area {
     min-width: 0;
-    display: flex;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
     align-items: center;
-    padding: 15px 25px;
+    padding: 25px 35px;
+    gap: 20px;
 }
 
-.scramble-area {
-    width: 100%;
+.timer-column {
     height: 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    align-items: center;
+}
+
+.scramble {
+    width: 90%;
+    max-width: 850px;
+    margin: 12px auto 0;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 5px;
+    gap: 10px;
+    padding: 9px 12px;
+    background: rgba(213,170,178,0.45);
+    border: 1px solid rgba(70,60,60,0.12);
+}
+
+.scramble-text {
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    min-width: 0;
+}
+
+.new-scramble {
+    border: none;
+    background: transparent;
+    color: #343b32;
+    font-size: 25px;
+    cursor: pointer;
+    padding: 0 5px;
+}
+
+.new-scramble:hover {
+    transform: rotate(90deg);
+}
+
+.new-scramble:disabled {
+    opacity: 0.4;
 }
 
 .timer-area {
@@ -221,10 +218,6 @@ body {
     color: #419b54;
 }
 
-.timer.running {
-    color: #343b32;
-}
-
 .cube-area {
     display: flex;
     align-items: center;
@@ -241,16 +234,20 @@ scramble-display {
     background: transparent;
 }
 
+/* Hide everything except the timer during a solve */
+
 body.preparing .topbar,
 body.preparing .sidebar,
-body.preparing .cube-area {
+body.preparing .cube-area,
+body.preparing .scramble {
     opacity: 0;
     pointer-events: none;
 }
 
 .topbar,
 .sidebar,
-.cube-area {
+.cube-area,
+.scramble {
     transition: opacity 0.15s ease;
 }
 
@@ -259,17 +256,22 @@ body.preparing .cube-area {
         grid-template-columns: 185px 1fr;
     }
 
+    .main-area {
+        grid-template-columns: minmax(0, 1fr) 250px;
+        padding: 15px;
+    }
+
     .timer {
         font-size: clamp(100px, 18vw, 160px);
     }
 
     scramble-display {
-        width: 290px;
-        height: 220px;
+        width: 250px;
+        height: 200px;
     }
 
     .scramble-text {
-        font-size: 18px;
+        font-size: 17px;
     }
 }
 
@@ -282,29 +284,30 @@ body.preparing .cube-area {
         display: none;
     }
 
-    .topbar {
-        padding: 0 10px;
+    .main-area {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr auto;
+        padding: 10px;
+    }
+
+    .timer-column {
+        grid-row: 1;
+    }
+
+    .cube-area {
+        grid-row: 2;
+    }
+
+    scramble-display {
+        width: 230px;
+        height: 170px;
     }
 
     .scramble {
-        width: 85%;
-        padding: 8px;
+        width: 95%;
     }
 
     .scramble-text {
         font-size: 15px;
-    }
-
-    .menu-button {
-        right: 8px;
-    }
-
-    .main-area {
-        padding: 10px;
-    }
-
-    scramble-display {
-        width: 250px;
-        height: 190px;
     }
 }
