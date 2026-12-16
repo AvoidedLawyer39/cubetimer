@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -13,18 +14,13 @@
         <div class="scramble">
             <span class="scramble-label">SCRAMBLE</span>
             <span class="scramble-text" id="scrambleText">Generating scramble...</span>
-            <button class="new-scramble" id="newScramble" aria-label="Generate new scramble" title="New scramble">
-                ↻
-            </button>
+            <button class="new-scramble" id="newScramble" aria-label="Generate new scramble">↻</button>
         </div>
-
         <button class="menu-button">☰</button>
     </header>
 
     <main class="layout">
-
         <aside class="sidebar">
-
             <div class="session">
                 <span class="section-label">SESSION</span>
                 <h2>Default</h2>
@@ -32,44 +28,22 @@
 
             <div class="stats">
                 <span class="section-label">STATISTICS</span>
-
-                <div class="stat">
-                    <span>Solves</span>
-                    <strong>0</strong>
-                </div>
-
-                <div class="stat">
-                    <span>Best</span>
-                    <strong>--</strong>
-                </div>
-
-                <div class="stat">
-                    <span>Mean</span>
-                    <strong>--</strong>
-                </div>
-
-                <div class="stat">
-                    <span>Ao5</span>
-                    <strong>--</strong>
-                </div>
-
-                <div class="stat">
-                    <span>Ao12</span>
-                    <strong>--</strong>
-                </div>
+                <div class="stat"><span>Solves</span><strong>0</strong></div>
+                <div class="stat"><span>Best</span><strong>--</strong></div>
+                <div class="stat"><span>Mean</span><strong>--</strong></div>
+                <div class="stat"><span>Ao5</span><strong>--</strong></div>
+                <div class="stat"><span>Ao12</span><strong>--</strong></div>
             </div>
 
             <div class="recent">
                 <span class="section-label">RECENT SOLVES</span>
                 <p>No solves yet</p>
             </div>
-
         </aside>
 
         <section class="main-area">
-
             <div class="timer-area">
-                <div class="timer">0.00</div>
+                <div class="timer" id="timer">0.00</div>
             </div>
 
             <div class="cube-area">
@@ -79,9 +53,7 @@
                     visualization="2D">
                 </scramble-display>
             </div>
-
         </section>
-
     </main>
 
 </body>
