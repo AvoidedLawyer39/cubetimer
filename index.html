@@ -21,6 +21,7 @@
 
     <main class="layout">
         <aside class="sidebar">
+
             <div class="session">
                 <span class="section-label">SESSION</span>
                 <h2>Default</h2>
@@ -28,20 +29,42 @@
 
             <div class="stats">
                 <span class="section-label">STATISTICS</span>
-                <div class="stat"><span>Solves</span><strong>0</strong></div>
-                <div class="stat"><span>Best</span><strong>--</strong></div>
-                <div class="stat"><span>Mean</span><strong>--</strong></div>
-                <div class="stat"><span>Ao5</span><strong>--</strong></div>
-                <div class="stat"><span>Ao12</span><strong>--</strong></div>
+
+                <div class="stat">
+                    <span>Solves</span>
+                    <strong id="solveCount">0</strong>
+                </div>
+
+                <div class="stat">
+                    <span>Best</span>
+                    <strong id="bestTime">--</strong>
+                </div>
+
+                <div class="stat">
+                    <span>Mean</span>
+                    <strong id="meanTime">--</strong>
+                </div>
+
+                <div class="stat">
+                    <span>Ao5</span>
+                    <strong id="ao5">--</strong>
+                </div>
+
+                <div class="stat">
+                    <span>Ao12</span>
+                    <strong id="ao12">--</strong>
+                </div>
             </div>
 
             <div class="recent">
                 <span class="section-label">RECENT SOLVES</span>
-                <p>No solves yet</p>
+                <div id="recentList" class="recent-list"></div>
             </div>
+
         </aside>
 
         <section class="main-area">
+
             <div class="timer-area">
                 <div class="timer" id="timer">0.00</div>
             </div>
@@ -53,6 +76,7 @@
                     visualization="2D">
                 </scramble-display>
             </div>
+
         </section>
     </main>
 
