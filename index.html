@@ -3,32 +3,36 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Cube Timer</title>
     <link rel="stylesheet" href="style.css">
-    <script src="https://cdn.cubing.net/v0/js/scramble-display" type="module"></script>
+
+    <script type="module"
+        src="https://cdn.cubing.net/v0/js/scramble-display">
+    </script>
 </head>
 <body>
 
 <header>
     <div class="brand">cube timer</div>
+
     <select id="pageSelect">
         <option value="timer">Timer</option>
-        <option value="cfop">Step Timer</option>
+        <option value="step">Step Timer</option>
         <option value="stats">Statistics</option>
         <option value="settings">Settings</option>
     </select>
 </header>
 
-<!-- Scramble bar -->
-<div class="scramble-bar">
-    <div id="scramble" class="scramble"></div>
-    <button id="newScrambleBtn">Next scramble</button>
+<div class="scramble-bar" id="scrambleBar">
+    <button id="newScrambleBtn">New scramble</button>
+    <div id="scramble" class="scramble">Generating scramble...</div>
 </div>
 
 <main>
-    <!-- NORMAL TIMER -->
+    <!-- TIMER -->
     <section id="timerPage" class="page active">
+
         <aside class="side-panel">
             <div class="session-heading">
                 <span id="sideSessionName">Session 1</span>
@@ -43,40 +47,44 @@
             </div>
 
             <div class="side-history-title">Recent solves</div>
-            <div id="solveRows" class="history-list">No solves yet.</div>
+            <div id="solveRows" class="history-list">
+                No solves yet.
+            </div>
         </aside>
 
         <div class="timer-center">
             <div id="timer" class="timer">0.00</div>
-            <div id="timerHint" class="hint">Press SPACE to start</div>
+            <div id="timerHint" class="hint">
+                Hold SPACE until green, then release
+            </div>
             <div id="message" class="message"></div>
-            <button id="touchTimerBtn" class="timer-button">START / STOP</button>
+            <button id="touchTimerBtn" class="timer-button">
+                HOLD TO START
+            </button>
         </div>
 
         <div class="cube-panel">
             <scramble-display
                 id="cubeMap"
                 event="333"
-                visualization="2D"
-                scramble="R U R' U'">
+                visualization="2D">
             </scramble-display>
         </div>
     </section>
 
     <!-- STEP TIMER -->
-    <section id="cfopPage" class="page">
-        <div class="step-scramble">
-            <div id="cfopScramble" class="scramble"></div>
-            <button id="cfopNewScramble">Next scramble</button>
-        </div>
-
+    <section id="stepPage" class="page">
         <div class="step-center">
-            <div id="cfopTimer" class="timer">0.00</div>
-            <div id="cfopHint" class="hint">Press SPACE to start</div>
-            <button id="cfopTouchBtn" class="timer-button">START / NEXT SPLIT</button>
+            <div id="stepTimer" class="timer">0.00</div>
+            <div id="stepHint" class="hint">
+                Hold SPACE until green, then release
+            </div>
+            <button id="stepTouchBtn" class="timer-button">
+                HOLD TO START
+            </button>
         </div>
 
-        <div class="splits">
+        <div class="step-splits">
             <div><span>Cross</span><strong id="splitCross">--</strong></div>
             <div><span>F2L</span><strong id="splitF2L">--</strong></div>
             <div><span>OLL</span><strong id="splitOLL">--</strong></div>
@@ -99,6 +107,11 @@
             <div class="stat"><span>Ao5</span><strong id="ao5Stat">--</strong></div>
             <div class="stat"><span>Ao12</span><strong id="ao12Stat">--</strong></div>
             <div class="stat"><span>Solves</span><strong id="countStat">0</strong></div>
+        </div>
+
+        <div class="stats-history">
+            <h3>Solve history</h3>
+            <div id="statsHistory" class="stats-history-list"></div>
         </div>
 
         <div class="stats-actions">
