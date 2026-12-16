@@ -7,6 +7,17 @@ const scrambleText = document.getElementById("scrambleText");
 const newScrambleButton = document.getElementById("newScramble");
 const cubeMap = document.getElementById("cubeMap");
 
+const recentList = document.getElementById("recentList");
+const solveCount = document.getElementById("solveCount");
+const bestTime = document.getElementById("bestTime");
+const meanTime = document.getElementById("meanTime");
+const ao5Display = document.getElementById("ao5");
+const ao12Display = document.getElementById("ao12");
+
+const STORAGE_KEY = "cubeTimerSolves";
+
+let solves = loadSolves();
+
 let state = "idle";
 let startTime = 0;
 let elapsed = 0;
@@ -15,8 +26,130 @@ let holdTimeout = null;
 let spaceDown = false;
 let ready = false;
 
+function loadSolves() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        return Array.isArray(saved) ? saved : [];
+    } catch {
+        return [];
+    }
+}
+
+function saveSolves() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(solves));
+}
+
 function formatTime(ms) {
     return (ms / 1000).toFixed(2);
+}
+
+function getSolveTime(solve) {
+    return solve.time + (solve.plusTwo ? 2000 : 0);
+}
+
+function displaySolveTime(solve) {
+    return formatTime(getSolveTime(solve)) + (solve.plusTwo ? "+" : "");
+}
+
+function average(values) {
+    if (values.length === 0) return null;
+
+    const sorted = [...values].sort((a, b) => a - b);
+
+    if (sorted.length >= 5) {
+        sorted.shift();
+        sorted.pop();
+    }
+
+    const total = sorted.reduce((sum, value) => sum + value, 0);
+    return total / sorted.length;
+}
+
+function renderSolves() {
+    solveCount.textContent = solves.length;
+
+    recentList.innerHTML = "";
+
+    if (solves.length === 0) {
+        recentList.innerHTML = '<p class="no-solves">No solves yet</p>';
+    } else {
+        [...solves].reverse().forEach((solve, reversedIndex) => {
+            const originalIndex = solves.length - 1 - reversedIndex;
+
+            const row = document.createElement("div");
+            row.className = "solve-row";
+            row.innerHTML = `
+                <span class="solve-number">${originalIndex + 1}</span>
+                <span class="solve-time">${displaySolveTime(solve)}</span>
+            `;
+
+            if (solve.plusTwo) {
+                row.querySelector(".solve-time").classList.add("solve-penalty");
+            }
+
+            row.addEventListener("click", () => editSolve(originalIndex));
+
+            recentList.appendChild(row);
+        });
+    }
+
+    const times = solves.map(getSolveTime);
+
+    if (times.length === 0) {
+        bestTime.textContent = "--";
+        meanTime.textContent = "--";
+        ao5Display.textContent = "--";
+        ao12Display.textContent = "--";
+        return;
+    }
+
+    bestTime.textContent = formatTime(Math.min(...times));
+
+    const mean = times.reduce((sum, value) => sum + value, 0) / times.length;
+    meanTime.textContent = formatTime(mean);
+
+    ao5Display.textContent = times.length >= 5
+        ? formatTime(average(times.slice(-5)))
+        : "--";
+
+    ao12Display.textContent = times.length >= 12
+        ? formatTime(average(times.slice(-12)))
+        : "--";
+}
+
+function editSolve(index) {
+    const solve = solves[index];
+
+    const choice = prompt(
+        `Solve: ${displaySolveTime(solve)}\n\nType +2 to add/remove a 2-second penalty.\nType DELETE to remove this time.\n\nPress Cancel to do nothing.`
+    );
+
+    if (choice === null) return;
+
+    const command = choice.trim().toUpperCase();
+
+    if (command === "+2") {
+        solve.plusTwo = !solve.plusTwo;
+    } else if (command === "DELETE") {
+        if (!confirm("Delete this solve permanently?")) return;
+        solves.splice(index, 1);
+    } else {
+        return;
+    }
+
+    saveSolves();
+    renderSolves();
+}
+
+function addSolve(time) {
+    solves.push({
+        time: Math.round(time),
+        plusTwo: false,
+        date: Date.now()
+    });
+
+    saveSolves();
+    renderSolves();
 }
 
 function tick() {
@@ -40,6 +173,7 @@ function startTimer() {
 
 function stopTimer() {
     state = "stopped";
+
     cancelAnimationFrame(frame);
 
     elapsed = performance.now() - startTime;
@@ -47,16 +181,20 @@ function stopTimer() {
 
     timerDisplay.classList.remove("running", "ready");
     document.body.classList.remove("preparing");
+
+    addSolve(elapsed);
 }
 
-function resetTimer() {
-    state = "idle";
-    elapsed = 0;
+function beginHold() {
+    ready = false;
 
-    cancelAnimationFrame(frame);
-
-    timerDisplay.textContent = "0.00";
-    timerDisplay.classList.remove("running", "ready");
+    holdTimeout = setTimeout(() => {
+        if (spaceDown && state === "idle") {
+            ready = true;
+            timerDisplay.classList.add("ready");
+            document.body.classList.add("preparing");
+        }
+    }, 350);
 }
 
 document.addEventListener("keydown", (event) => {
@@ -73,20 +211,16 @@ document.addEventListener("keydown", (event) => {
         return;
     }
 
+    // The next hold after a solve starts a new attempt directly.
     if (state === "stopped") {
-        resetTimer();
-        return;
+        state = "idle";
+        elapsed = 0;
+        timerDisplay.textContent = "0.00";
     }
 
-    ready = false;
-
-    holdTimeout = setTimeout(() => {
-        if (spaceDown && state === "idle") {
-            ready = true;
-            timerDisplay.classList.add("ready");
-            document.body.classList.add("preparing");
-        }
-    }, 350);
+    if (state === "idle") {
+        beginHold();
+    }
 });
 
 document.addEventListener("keyup", (event) => {
@@ -112,6 +246,7 @@ document.addEventListener("keyup", (event) => {
 window.addEventListener("blur", () => {
     spaceDown = false;
     ready = false;
+
     clearTimeout(holdTimeout);
 
     timerDisplay.classList.remove("ready");
@@ -138,4 +273,5 @@ async function generateScramble() {
 
 newScrambleButton.addEventListener("click", generateScramble);
 
+renderSolves();
 generateScramble();
