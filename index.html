@@ -9,13 +9,7 @@
     <script type="module" src="script.js"></script>
 </head>
 <body>
-
-    <header class="topbar">
-        <button class="menu-button">☰</button>
-    </header>
-
     <main class="layout">
-
         <aside class="sidebar">
             <div class="session">
                 <span class="section-label">CURRENT SESSION</span>
@@ -33,27 +27,17 @@
 
             <div class="session-manager">
                 <span class="section-label">SESSION MANAGER</span>
-
-                <button class="manager-button" id="saveNewSession">
-                    + Save New Session
-                </button>
-
-                <button class="manager-button" id="viewSessions">
-                    View Sessions
-                </button>
-
-                <button class="manager-button" id="viewSolves">
-                    View Solves
-                </button>
+                <button type="button" class="manager-button" id="saveNewSession">+ Save New Session</button>
+                <button type="button" class="manager-button" id="viewSessions">View Sessions</button>
+                <button type="button" class="manager-button" id="viewSolves">View Solves</button>
             </div>
         </aside>
 
         <section class="main-area">
-
             <div class="timer-column">
                 <div class="scramble">
                     <span class="scramble-text" id="scrambleText">Generating scramble...</span>
-                    <button class="new-scramble" id="newScramble" title="New scramble">↻</button>
+                    <button type="button" class="new-scramble" id="newScramble" title="New scramble">↻</button>
                 </div>
 
                 <div class="timer-area">
@@ -62,75 +46,52 @@
             </div>
 
             <div class="cube-area">
-                <scramble-display
-                    id="cubeMap"
-                    event="333"
-                    visualization="2D">
-                </scramble-display>
+                <scramble-display id="cubeMap" event="333" visualization="2D"></scramble-display>
             </div>
-
         </section>
     </main>
 
-    <!-- Create session popup -->
     <div class="modal-overlay" id="createSessionModal">
         <div class="modal">
-            <button class="modal-close" data-close="createSessionModal">×</button>
+            <button type="button" class="modal-close" data-close="createSessionModal">×</button>
             <h2>Save New Session</h2>
             <p>Give your new session a name.</p>
-
-            <input
-                type="text"
-                id="newSessionName"
-                placeholder="Session name"
-                maxlength="35"
-            >
-
+            <input type="text" id="newSessionName" placeholder="Session name" maxlength="35">
             <div class="modal-buttons">
-                <button class="secondary-button" data-close="createSessionModal">Cancel</button>
-                <button class="primary-button" id="confirmNewSession">Create Session</button>
+                <button type="button" class="secondary-button" data-close="createSessionModal">Cancel</button>
+                <button type="button" class="primary-button" id="confirmNewSession">Create Session</button>
             </div>
         </div>
     </div>
 
-    <!-- Sessions list popup -->
     <div class="modal-overlay" id="sessionsModal">
         <div class="modal large-modal">
-            <button class="modal-close" data-close="sessionsModal">×</button>
+            <button type="button" class="modal-close" data-close="sessionsModal">×</button>
             <h2>Your Sessions</h2>
             <p>Open, rename, or delete a session.</p>
             <div id="sessionsList" class="sessions-list"></div>
         </div>
     </div>
 
-    <!-- Solves popup -->
     <div class="modal-overlay" id="solvesModal">
         <div class="modal large-modal">
-            <button class="modal-close" data-close="solvesModal">×</button>
+            <button type="button" class="modal-close" data-close="solvesModal">×</button>
             <h2 id="solvesModalTitle">Solves</h2>
             <p>Your times in this session.</p>
             <div id="solvesModalList" class="solves-modal-list"></div>
         </div>
     </div>
 
-    <!-- Rename popup -->
     <div class="modal-overlay" id="renameSessionModal">
         <div class="modal">
-            <button class="modal-close" data-close="renameSessionModal">×</button>
+            <button type="button" class="modal-close" data-close="renameSessionModal">×</button>
             <h2>Rename Session</h2>
-            <input
-                type="text"
-                id="renameSessionName"
-                placeholder="New session name"
-                maxlength="35"
-            >
-
+            <input type="text" id="renameSessionName" placeholder="New session name" maxlength="35">
             <div class="modal-buttons">
-                <button class="secondary-button" data-close="renameSessionModal">Cancel</button>
-                <button class="primary-button" id="confirmRename">Save Name</button>
+                <button type="button" class="secondary-button" data-close="renameSessionModal">Cancel</button>
+                <button type="button" class="primary-button" id="confirmRename">Save Name</button>
             </div>
         </div>
     </div>
-
 </body>
 </html>
