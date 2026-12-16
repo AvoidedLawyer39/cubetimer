@@ -1,585 +1,657 @@
 
 import { randomScrambleForEvent } from "https://cdn.cubing.net/v0/js/cubing/scramble";
+import "https://cdn.cubing.net/v0/js/cubing/twisty";
 
 const $ = id => document.getElementById(id);
+const STORAGE_KEY = "cubeTimerFresh_v1";
 
-const STORAGE_KEY = "my-cube-timer-v2";
-
-let data = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
-    sessions: [{ id: 1, name: "Session 1", solves: [] }],
-    currentSession: 1,
-    nextSessionId: 2,
-    inspectionEnabled: false,
-    precision: 2
+const defaultData = {
+  sessions: [{ id: 1, name: "Session 1", solves: [] }],
+  currentSession: 1,
+  nextSessionId: 2,
+  inspection: false,
+  precision: 2
 };
 
+function loadData() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    return saved ? { ...defaultData, ...saved } : structuredClone(defaultData);
+  } catch {
+    return structuredClone(defaultData);
+  }
+}
+
+let data = loadData();
 let scramble = "";
-let running = false;
-let holding = false;
-let holdTimeout = null;
-let startTime = 0;
-let inspectionStart = 0;
-let inspectionTimer = null;
+let timerRunning = false;
+let stepRunning = false;
+let holdActive = false;
+let holdReady = false;
+let holdTimer = null;
+let inspectionActive = false;
+let inspectionStarted = 0;
+let inspectionInterval = null;
 let inspectionPenalty = 0;
-let stepStage = 0;
-let stepStart = 0;
+let solveStarted = 0;
+let stepStarted = 0;
+let lastStepTime = 0;
+let stepIndex = 0;
 let stepSplits = [];
-let currentPage = "timer";
+let activePage = "timer";
+let generatingScramble = false;
 
 const STEP_NAMES = ["Cross", "F2L", "OLL", "PLL"];
+const STEP_IDS = ["splitCross", "splitF2L", "splitOLL", "splitPLL"];
 
-function save() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+function saveData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
-function session() {
-    return data.sessions.find(s => s.id === data.currentSession)
-        || data.sessions[0];
+function currentSession() {
+  return data.sessions.find(s => s.id === data.currentSession) || data.sessions[0];
 }
 
-function solves() {
-    return session()?.solves || [];
+function currentSolves() {
+  return currentSession()?.solves || [];
 }
 
-function formatTime(ms, decimals = data.precision) {
-    if (ms == null || !Number.isFinite(ms)) return "--";
-
-    const seconds = ms / 1000;
-    return seconds.toFixed(decimals);
+function precision() {
+  return Number(data.precision) === 3 ? 3 : 2;
 }
 
-function elapsed() {
-    return performance.now() - startTime;
+function format(ms) {
+  if (ms === null || ms === undefined || !Number.isFinite(ms)) return "--";
+  return (ms / 1000).toFixed(precision());
 }
 
 function setText(id, value) {
-    const el = $(id);
-    if (el) el.textContent = value;
+  const element = $(id);
+  if (element) element.textContent = value;
 }
 
-function setDisplay(id, visible) {
-    const el = $(id);
-    if (el) el.style.display = visible ? "" : "none";
+function setReady(element, ready) {
+  if (element) element.classList.toggle("ready", ready);
 }
 
-// ---------------- SCRAMBLE ----------------
+function saveSolve(solve) {
+  currentSession().solves.push(solve);
+  saveData();
+  renderAll();
+}
 
-async function newScramble() {
-    const scrambleElement = $("scramble") || $("cfopScramble");
+// ---------------- SCRAMBLES ----------------
 
-    if (scrambleElement) scrambleElement.textContent = "Generating...";
+async function makeScramble() {
+  if (generatingScramble) return;
+  generatingScramble = true;
 
-    try {
-        const result = await randomScrambleForEvent("333");
-        scramble = result.toString();
+  setText("scramble", "Generating scramble...");
+  setText("stepScramble", "Generating scramble...");
 
-        if ($("scramble")) $("scramble").textContent = scramble;
-        if ($("cfopScramble")) $("cfopScramble").textContent = scramble;
+  try {
+    const alg = await randomScrambleForEvent("333");
+    scramble = alg.toString();
 
-        const cube = $("cubeMap");
+    setText("scramble", scramble);
+    setText("stepScramble", scramble);
 
-        if (cube) {
-            await customElements.whenDefined("scramble-display");
-            cube.setAttribute("event", "333");
-            cube.setAttribute("visualization", "2D");
-            cube.setAttribute("scramble", scramble);
-        }
-    } catch (error) {
-        console.error("Scramble generation failed:", error);
-        if (scrambleElement) {
-            scrambleElement.textContent = "Scramble failed to load.";
-        }
+    await customElements.whenDefined("twisty-player");
+
+    for (const id of ["cubeMap", "stepCubeMap"]) {
+      const player = $(id);
+      if (!player) continue;
+
+      player.setAttribute("puzzle", "3x3x3");
+      player.setAttribute("visualization", "2D");
+      player.setAttribute("background", "none");
+      player.setAttribute("control-panel", "none");
+      player.setAttribute("experimental-setup-anchor", "end");
+      player.setAttribute("experimental-setup-alg", scramble);
+      player.setAttribute("alg", "");
     }
+  } catch (error) {
+    console.error("Scramble generation error:", error);
+    setText("scramble", "Could not load scramble. Check your connection.");
+    setText("stepScramble", "Could not load scramble.");
+  } finally {
+    generatingScramble = false;
+  }
 }
 
-if ($("newScrambleBtn")) {
-    $("newScrambleBtn").addEventListener("click", newScramble);
-}
+$("newScrambleBtn").addEventListener("click", makeScramble);
+$("stepNewScramble").addEventListener("click", makeScramble);
 
-if ($("cfopNewScramble")) {
-    $("cfopNewScramble").addEventListener("click", newScramble);
-}
-
-// ---------------- PAGE NAVIGATION ----------------
+// ---------------- PAGE SWITCHING ----------------
 
 function showPage(page) {
-    currentPage = page;
+  activePage = page;
 
-    const pages = {
-        timer: ["timerPage"],
-        step: ["stepPage", "cfopPage"],
-        stats: ["statsPage"],
-        settings: ["settingsPage"]
-    };
+  $("timerPage").classList.toggle("hidden", page !== "timer");
+  $("stepPage").classList.toggle("hidden", page !== "step");
+  $("statsPage").classList.toggle("hidden", page !== "stats");
+  $("settingsPage").classList.toggle("hidden", page !== "settings");
 
-    for (const [name, ids] of Object.entries(pages)) {
-        ids.forEach(id => setDisplay(id, name === page));
-    }
+  if (page === "timer" && !timerRunning) {
+    setText("timerHint", "Hold SPACE until green, then release");
+  }
+
+  if (page === "step" && !stepRunning) {
+    setText("stepHint", "Hold SPACE until green, then release");
+  }
 }
 
-if ($("pageSelect")) {
-    $("pageSelect").addEventListener("change", e => {
-        showPage(e.target.value);
-    });
-}
+$("pageSelect").addEventListener("change", event => {
+  if (timerRunning || stepRunning || holdActive) {
+    event.target.value = activePage;
+    return;
+  }
+  showPage(event.target.value);
+});
 
-// ---------------- NORMAL TIMER ----------------
+// ---------------- TIMER DISPLAY ----------------
 
-function resetTimerDisplay() {
-    setText("timer", "0.00");
-    setText("timerHint", "Hold SPACE to start");
-    setText("message", "");
-}
-
-function startInspection() {
-    inspectionStart = performance.now();
-    inspectionPenalty = 0;
-
-    clearInterval(inspectionTimer);
-
-    inspectionTimer = setInterval(() => {
-        const seconds = Math.floor((performance.now() - inspectionStart) / 1000);
-        const remaining = 15 - seconds;
-
-        if (remaining >= 0) {
-            setText("timer", remaining.toString());
-        } else if (remaining <= -2) {
-            inspectionPenalty = 1;
-            setText("timer", "DNF");
-        } else {
-            inspectionPenalty = 2;
-            setText("timer", "+2");
-        }
-    }, 50);
+function updateTimerDisplay() {
+  if (timerRunning) {
+    setText("timer", format(performance.now() - solveStarted));
+    requestAnimationFrame(updateTimerDisplay);
+  }
 }
 
 function startNormalTimer() {
-    clearInterval(inspectionTimer);
-    running = true;
-    startTime = performance.now();
+  if (timerRunning) return;
 
-    setText("timerHint", "Press SPACE to stop");
-    setText("message", "");
+  clearInterval(inspectionInterval);
 
-    requestAnimationFrame(updateNormalTimer);
-}
+  timerRunning = true;
+  inspectionActive = false;
+  solveStarted = performance.now();
 
-function updateNormalTimer() {
-    if (!running) return;
+  setText("timerMessage", "");
+  setText("timerHint", "Press SPACE to stop");
+  setReady($("timer"), false);
 
-    setText("timer", formatTime(elapsed()));
-    requestAnimationFrame(updateNormalTimer);
+  requestAnimationFrame(updateTimerDisplay);
 }
 
 function stopNormalTimer() {
-    if (!running) return;
+  if (!timerRunning) return;
 
-    running = false;
+  timerRunning = false;
 
-    const time = elapsed() + inspectionPenalty * 1000;
+  const rawTime = performance.now() - solveStarted;
+  const penalty = inspectionPenalty;
+  const result = penalty === "DNF" ? "DNF" : rawTime;
 
-    addSolve({
-        time,
-        penalty: inspectionPenalty,
-        scramble,
-        date: Date.now(),
-        splits: null
-    });
+  saveSolve({
+    time: result === "DNF" ? null : rawTime,
+    penalty,
+    scramble,
+    date: Date.now(),
+    splits: null
+  });
 
-    resetTimerDisplay();
-    newScramble();
+  inspectionPenalty = 0;
+  setText("timer", "0.00");
+  setText("timerHint", "Hold SPACE until green, then release");
+  setText("timerMessage", "");
+  makeScramble();
 }
 
-function addSolve(solve) {
-    session().solves.push(solve);
-    save();
-    renderEverything();
+// ---------------- INSPECTION ----------------
+
+function beginInspection() {
+  inspectionActive = true;
+  inspectionStarted = performance.now();
+  inspectionPenalty = 0;
+
+  setText("timerHint", "Inspection: press and hold SPACE to start");
+  setText("timerMessage", "");
+
+  clearInterval(inspectionInterval);
+
+  inspectionInterval = setInterval(() => {
+    if (!inspectionActive) return;
+
+    const elapsed = (performance.now() - inspectionStarted) / 1000;
+    const remaining = Math.ceil(15 - elapsed);
+
+    if (elapsed < 15) {
+      setText("timer", String(Math.max(0, remaining)));
+      setText("timerMessage", "");
+    } else if (elapsed < 17) {
+      inspectionPenalty = 2000;
+      setText("timer", "+2");
+      setText("timerMessage", "Inspection penalty");
+    } else {
+      inspectionPenalty = "DNF";
+      setText("timer", "DNF");
+      setText("timerMessage", "Too much inspection time");
+    }
+  }, 50);
 }
 
 // ---------------- STEP TIMER ----------------
 
 function resetStepTimer() {
-    stepStage = 0;
-    stepSplits = [];
+  stepRunning = false;
+  stepIndex = 0;
+  stepSplits = [];
 
-    setText("stepTimer", "0.00");
-    setText("stepHint", "Hold SPACE to start");
+  setText("stepTimer", "0.00");
+  setText("stepHint", "Hold SPACE until green, then release");
 
-    ["splitCross", "splitF2L", "splitOLL", "splitPLL", "splitTotal"]
-        .forEach(id => setText(id, "--"));
+  for (const id of STEP_IDS) setText(id, "--");
+  setText("splitTotal", "--");
+  setReady($("stepTimer"), false);
 }
 
 function startStepTimer() {
-    running = true;
-    stepStart = performance.now();
-    startTime = stepStart;
-    stepStage = 0;
-    stepSplits = [];
+  stepRunning = true;
+  stepStarted = performance.now();
+  lastStepTime = stepStarted;
+  stepIndex = 0;
+  stepSplits = [];
 
-    setText("stepHint", "Press SPACE for Cross");
-    requestAnimationFrame(updateStepTimer);
+  for (const id of STEP_IDS) setText(id, "--");
+  setText("splitTotal", "--");
+
+  setText("stepHint", "Press SPACE when Cross is finished");
+  setReady($("stepTimer"), false);
+
+  requestAnimationFrame(updateStepDisplay);
 }
 
-function updateStepTimer() {
-    if (!running || currentPage !== "step") return;
+function updateStepDisplay() {
+  if (!stepRunning) return;
 
-    setText("stepTimer", formatTime(performance.now() - stepStart));
-    requestAnimationFrame(updateStepTimer);
+  setText("stepTimer", format(performance.now() - stepStarted));
+  requestAnimationFrame(updateStepDisplay);
 }
 
 function recordStep() {
-    if (!running) return;
+  if (!stepRunning) return;
 
-    const now = performance.now();
-    const split = now - stepStart;
+  const now = performance.now();
+  const split = now - lastStepTime;
 
-    stepSplits.push(split);
+  stepSplits.push(split);
+  setText(STEP_IDS[stepIndex], format(split));
 
-    const ids = ["splitCross", "splitF2L", "splitOLL", "splitPLL"];
-    setText(ids[stepStage], formatTime(split));
+  stepIndex++;
+  lastStepTime = now;
 
-    stepStage++;
+  if (stepIndex < 4) {
+    setText("stepHint", `Press SPACE when ${STEP_NAMES[stepIndex]} is finished`);
+    return;
+  }
 
-    if (stepStage < 4) {
-        setText("stepHint", `Press SPACE for ${STEP_NAMES[stepStage]}`);
-    } else {
-        running = false;
+  const total = now - stepStarted;
+  stepRunning = false;
 
-        const total = now - startTime;
-        setText("splitTotal", formatTime(total));
-        setText("stepTimer", formatTime(total));
-        setText("stepHint", "Solve complete!");
+  setText("stepTimer", format(total));
+  setText("splitTotal", format(total));
+  setText("stepHint", "Solve complete!");
 
-        addSolve({
-            time: total,
-            penalty: 0,
-            scramble,
-            date: Date.now(),
-            splits: [...stepSplits]
-        });
+  saveSolve({
+    time: total,
+    penalty: 0,
+    scramble,
+    date: Date.now(),
+    splits: [...stepSplits]
+  });
 
-        newScramble();
-    }
+  makeScramble();
 }
 
-// ---------------- SPACEBAR CONTROLS ----------------
+// ---------------- HOLD-TO-START ----------------
+
+function timerElement() {
+  return activePage === "step" ? $("stepTimer") : $("timer");
+}
+
+function hintElement() {
+  return activePage === "step" ? $("stepHint") : $("timerHint");
+}
 
 function beginHold() {
-    if (holding || running) return;
+  if (holdActive || timerRunning || stepRunning) return;
 
-    holding = true;
+  holdActive = true;
+  holdReady = false;
 
-    const timer = currentPage === "step" ? $("stepTimer") : $("timer");
-    if (timer) timer.style.color = "#48a868";
+  const display = timerElement();
 
-    holdTimeout = setTimeout(() => {
-        if (!holding) return;
-
-        if (currentPage === "step") {
-            startStepTimer();
-        } else if (currentPage === "timer") {
-            startNormalTimer();
-        }
-    }, 350);
+  holdTimer = setTimeout(() => {
+    holdReady = true;
+    setReady(display, true);
+  }, 450);
 }
 
-function endHold() {
-    if (!holding) return;
+function releaseHold() {
+  if (!holdActive) return;
 
-    holding = false;
-    clearTimeout(holdTimeout);
+  holdActive = false;
+  clearTimeout(holdTimer);
 
-    const timer = currentPage === "step" ? $("stepTimer") : $("timer");
-    if (timer) timer.style.color = "";
+  const display = timerElement();
+  setReady(display, false);
 
-    if (!running) {
-        if (currentPage === "timer" && data.inspectionEnabled) {
-            startInspection();
-        }
-    }
+  if (!holdReady) return;
+
+  if (activePage === "step") {
+    startStepTimer();
+    return;
+  }
+
+  if (inspectionActive) {
+    const elapsed = (performance.now() - inspectionStarted) / 1000;
+
+    if (elapsed >= 17) inspectionPenalty = "DNF";
+    else if (elapsed >= 15) inspectionPenalty = 2000;
+
+    startNormalTimer();
+    return;
+  }
+
+  if (data.inspection) {
+    beginInspection();
+  } else {
+    startNormalTimer();
+  }
 }
 
-function spacePressed() {
-    if (currentPage === "step") {
-        if (running) {
-            recordStep();
-        } else {
-            beginHold();
-        }
-        return;
-    }
+function handleSpaceDown(event) {
+  if (event.code !== "Space" || event.repeat) return;
 
-    if (currentPage === "timer") {
-        if (running) {
-            stopNormalTimer();
-        } else {
-            beginHold();
-        }
-    }
-}
+  const tag = document.activeElement?.tagName;
+  if (["INPUT", "SELECT", "TEXTAREA", "BUTTON"].includes(tag)) return;
 
-document.addEventListener("keydown", e => {
-    if (e.code !== "Space" || e.repeat) return;
+  event.preventDefault();
 
-    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
-        return;
-    }
-
-    e.preventDefault();
-
-    if (!running) {
-        spacePressed();
+  if (activePage === "timer") {
+    if (timerRunning) {
+      stopNormalTimer();
     } else {
-        spacePressed();
+      beginHold();
     }
-});
+    return;
+  }
 
-document.addEventListener("keyup", e => {
-    if (e.code !== "Space") return;
-    e.preventDefault();
-    endHold();
-});
-
-document.addEventListener("pointerdown", e => {
-    if (e.target.closest("button, select, input, textarea")) return;
-
-    if (currentPage === "timer" || currentPage === "step") {
-        if (running) {
-            spacePressed();
-        } else {
-            beginHold();
-        }
+  if (activePage === "step") {
+    if (stepRunning) {
+      recordStep();
+    } else {
+      beginHold();
     }
-});
+  }
+}
 
-document.addEventListener("pointerup", endHold);
-document.addEventListener("pointercancel", endHold);
+function handleSpaceUp(event) {
+  if (event.code !== "Space") return;
+  event.preventDefault();
+  releaseHold();
+}
+
+document.addEventListener("keydown", handleSpaceDown);
+document.addEventListener("keyup", handleSpaceUp);
+window.addEventListener("blur", releaseHold);
+
+// Also allow holding and releasing the timer display with a mouse.
+function attachMouseTimer(element) {
+  if (!element) return;
+
+  element.addEventListener("pointerdown", event => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+
+    if (activePage === "timer" && timerRunning) {
+      stopNormalTimer();
+    } else if (activePage === "step" && stepRunning) {
+      recordStep();
+    } else {
+      beginHold();
+    }
+  });
+
+  element.addEventListener("pointerup", releaseHold);
+  element.addEventListener("pointercancel", releaseHold);
+  element.addEventListener("pointerleave", event => {
+    if (event.buttons) releaseHold();
+  });
+}
+
+attachMouseTimer($("timer"));
+attachMouseTimer($("stepTimer"));
 
 // ---------------- SESSIONS ----------------
 
 function renderSessions() {
-    const select = $("sessionSelect");
-    if (!select) return;
+  const select = $("sessionSelect");
+  select.innerHTML = "";
 
-    select.innerHTML = "";
-
-    data.sessions.forEach(s => {
-        const option = document.createElement("option");
-        option.value = s.id;
-        option.textContent = s.name;
-        option.selected = s.id === data.currentSession;
-        select.appendChild(option);
-    });
+  for (const item of data.sessions) {
+    const option = document.createElement("option");
+    option.value = item.id;
+    option.textContent = item.name;
+    option.selected = item.id === data.currentSession;
+    select.appendChild(option);
+  }
 }
 
-if ($("sessionSelect")) {
-    $("sessionSelect").addEventListener("change", e => {
-        data.currentSession = Number(e.target.value);
-        save();
-        renderEverything();
-    });
-}
+$("sessionSelect").addEventListener("change", event => {
+  if (timerRunning || stepRunning) return;
+  data.currentSession = Number(event.target.value);
+  saveData();
+  renderAll();
+});
 
-if ($("newSessionBtn")) {
-    $("newSessionBtn").addEventListener("click", () => {
-        const id = data.nextSessionId++;
-        data.sessions.push({
-            id,
-            name: `Session ${id}`,
-            solves: []
-        });
-        data.currentSession = id;
-        save();
-        renderEverything();
-    });
-}
+$("newSessionBtn").addEventListener("click", () => {
+  const id = data.nextSessionId++;
+  data.sessions.push({
+    id,
+    name: `Session ${id}`,
+    solves: []
+  });
+  data.currentSession = id;
+  saveData();
+  renderAll();
+});
 
-if ($("renameSessionBtn")) {
-    $("renameSessionBtn").addEventListener("click", () => {
-        const name = prompt("Enter a session name:", session().name);
-        if (name?.trim()) {
-            session().name = name.trim();
-            save();
-            renderEverything();
-        }
-    });
-}
+$("renameSessionBtn").addEventListener("click", () => {
+  const name = prompt("Name this session:", currentSession().name);
+  if (name && name.trim()) {
+    currentSession().name = name.trim();
+    saveData();
+    renderAll();
+  }
+});
 
-if ($("deleteSessionBtn")) {
-    $("deleteSessionBtn").addEventListener("click", () => {
-        if (data.sessions.length <= 1) {
-            alert("You need at least one session.");
-            return;
-        }
+$("deleteSessionBtn").addEventListener("click", () => {
+  if (data.sessions.length <= 1) {
+    alert("You need at least one session.");
+    return;
+  }
 
-        if (!confirm("Delete this session and all its solves?")) return;
+  if (!confirm(`Delete "${currentSession().name}" and its solves?`)) return;
 
-        data.sessions = data.sessions.filter(s => s.id !== data.currentSession);
-        data.currentSession = data.sessions[0].id;
-        save();
-        renderEverything();
-    });
-}
+  data.sessions = data.sessions.filter(s => s.id !== data.currentSession);
+  data.currentSession = data.sessions[0].id;
+  saveData();
+  renderAll();
+});
 
 // ---------------- STATISTICS ----------------
 
-function validTimes() {
-    return solves()
-        .filter(s => s.penalty !== "DNF")
-        .map(s => s.time + (s.penalty === 2 ? 2000 : 0))
-        .filter(Number.isFinite);
+function adjustedTime(solve) {
+  if (solve.penalty === "DNF") return Infinity;
+  return solve.time + (solve.penalty === 2000 ? 2000 : 0);
 }
 
-function average(arr) {
-    if (!arr.length) return null;
-    return arr.reduce((a, b) => a + b, 0) / arr.length;
+function averageOf(count) {
+  const list = currentSolves();
+  if (list.length < count) return null;
+
+  const times = list.slice(-count).map(adjustedTime).sort((a, b) => a - b);
+
+  // WCA-style average: remove one fastest and one slowest.
+  times.shift();
+  times.pop();
+
+  if (times.some(t => !Number.isFinite(t))) return Infinity;
+
+  return times.reduce((sum, t) => sum + t, 0) / times.length;
 }
 
-function ao(count) {
-    const all = solves();
-    if (all.length < count) return null;
+function meanTime() {
+  const times = currentSolves()
+    .map(adjustedTime)
+    .filter(Number.isFinite);
 
-    const recent = all.slice(-count);
-    const times = recent
-        .filter(s => s.penalty !== "DNF")
-        .map(s => s.time + (s.penalty === 2 ? 2000 : 0))
-        .sort((a, b) => a - b);
-
-    if (recent.some(s => s.penalty === "DNF") && count <= 3) return null;
-    if (times.length < count - 2) return null;
-
-    if (count >= 5) times.shift();
-    times.pop();
-
-    return average(times);
+  if (!times.length) return null;
+  return times.reduce((sum, t) => sum + t, 0) / times.length;
 }
 
-function renderStats() {
-    const all = solves();
-    const times = validTimes();
+function bestTime() {
+  const times = currentSolves()
+    .map(adjustedTime)
+    .filter(Number.isFinite);
 
-    const best = times.length ? Math.min(...times) : null;
-    const mean = average(times);
-
-    setText("bestStat", formatTime(best));
-    setText("meanStat", formatTime(mean));
-    setText("ao3Stat", formatTime(ao(3)));
-    setText("ao5Stat", formatTime(ao(5)));
-    setText("ao12Stat", formatTime(ao(12)));
-    setText("countStat", all.length);
-
-    setText("sideCount", all.length);
-    setText("sideBest", formatTime(best));
-    setText("sideMean", formatTime(mean));
-    setText("sideAo5", formatTime(ao(5)));
-    setText("sideAo12", formatTime(ao(12)));
-
-    setText("sideSessionName", session().name);
+  return times.length ? Math.min(...times) : null;
 }
 
-function renderHistory() {
-    const history = $("statsHistory");
-    const rows = $("solveRows");
-
-    [history, rows].filter(Boolean).forEach(container => {
-        container.innerHTML = "";
-
-        [...solves()].reverse().forEach((s, index) => {
-            const row = document.createElement("div");
-            row.className = "solve-row";
-
-            const originalIndex = solves().length - index;
-
-            const time = s.penalty === "DNF"
-                ? "DNF"
-                : formatTime(s.time + (s.penalty === 2 ? 2000 : 0));
-
-            row.textContent = `#${originalIndex}     ${time}`;
-            container.appendChild(row);
-        });
-    });
+function displayAverage(value) {
+  return value === Infinity ? "DNF" : format(value);
 }
 
-// ---------------- CSV EXPORT ----------------
+function renderStatistics() {
+  const list = currentSolves();
 
-if ($("exportBtn")) {
-    $("exportBtn").addEventListener("click", () => {
-        const rows = [
-            ["Number", "Time", "Penalty", "Scramble", "Date", "Cross", "F2L", "OLL", "PLL"]
-        ];
+  setText("bestStat", format(bestTime()));
+  setText("meanStat", format(meanTime()));
+  setText("ao3Stat", displayAverage(averageOf(3)));
+  setText("ao5Stat", displayAverage(averageOf(5)));
+  setText("ao12Stat", displayAverage(averageOf(12)));
+  setText("countStat", list.length);
 
-        solves().forEach((s, i) => {
-            rows.push([
-                i + 1,
-                s.time,
-                s.penalty || "",
-                s.scramble || "",
-                new Date(s.date).toISOString(),
-                ...(s.splits || ["", "", "", ""])
-            ]);
-        });
-
-        const csv = rows.map(row =>
-            row.map(value =>
-                `"${String(value ?? "").replaceAll('"', '""')}"`
-            ).join(",")
-        ).join("\n");
-
-        const blob = new Blob([csv], { type: "text/csv" });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-
-        link.href = url;
-        link.download = `${session().name}.csv`;
-        link.click();
-
-        URL.revokeObjectURL(url);
-    });
+  setText("sideCount", list.length);
+  setText("sideBest", format(bestTime()));
+  setText("sideMean", format(meanTime()));
+  setText("sideAo5", displayAverage(averageOf(5)));
+  setText("sideAo12", displayAverage(averageOf(12)));
 }
+
+function solveLabel(solve) {
+  if (solve.penalty === "DNF") return "DNF";
+  return format(adjustedTime(solve));
+}
+
+function makeSolveRow(solve, number) {
+  const row = document.createElement("div");
+  row.className = "solve-row";
+
+  const left = document.createElement("span");
+  left.className = "solve-number";
+  left.textContent = `#${number}`;
+
+  const right = document.createElement("b");
+  right.textContent = solveLabel(solve);
+
+  row.append(left, right);
+  return row;
+}
+
+function renderSolveLists() {
+  const recent = $("solveRows");
+  const history = $("statsHistory");
+
+  recent.innerHTML = "";
+  history.innerHTML = "";
+
+  const list = currentSolves();
+
+  list.slice(-30).reverse().forEach((solve, index) => {
+    recent.appendChild(makeSolveRow(solve, list.length - index));
+  });
+
+  list.slice().reverse().forEach((solve, index) => {
+    const row = makeSolveRow(solve, list.length - index);
+    const details = document.createElement("span");
+    details.className = "solve-number";
+    details.textContent = new Date(solve.date).toLocaleDateString();
+    row.appendChild(details);
+    history.appendChild(row);
+  });
+}
+
+function renderAll() {
+  renderSessions();
+  renderStatistics();
+  renderSolveLists();
+}
+
+// ---------------- EXPORT ----------------
+
+$("exportBtn").addEventListener("click", () => {
+  const rows = [
+    ["Solve", "Time", "Penalty", "Date", "Scramble", "Cross", "F2L", "OLL", "PLL"]
+  ];
+
+  currentSolves().forEach((solve, index) => {
+    rows.push([
+      index + 1,
+      solve.time ?? "DNF",
+      solve.penalty,
+      new Date(solve.date).toISOString(),
+      solve.scramble,
+      ...(solve.splits || ["", "", "", ""])
+    ]);
+  });
+
+  const csv = rows.map(row =>
+    row.map(value => `"${String(value ?? "").replaceAll('"', '""')}"`).join(",")
+  ).join("\r\n");
+
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `${currentSession().name.replace(/[^\w-]/g, "_")}.csv`;
+  link.click();
+
+  URL.revokeObjectURL(url);
+});
 
 // ---------------- CLEAR SOLVES ----------------
 
-if ($("clearBtn")) {
-    $("clearBtn").addEventListener("click", () => {
-        if (!confirm("Delete every solve in this session?")) return;
-
-        session().solves = [];
-        save();
-        renderEverything();
-    });
-}
+$("clearBtn").addEventListener("click", () => {
+  if (!confirm("Delete all solves in this session?")) return;
+  currentSession().solves = [];
+  saveData();
+  renderAll();
+});
 
 // ---------------- SETTINGS ----------------
 
-if ($("inspectionToggle")) {
-    $("inspectionToggle").checked = data.inspectionEnabled;
+$("inspectionToggle").checked = data.inspection;
 
-    $("inspectionToggle").addEventListener("change", e => {
-        data.inspectionEnabled = e.target.checked;
-        save();
-    });
-}
+$("inspectionToggle").addEventListener("change", event => {
+  data.inspection = event.target.checked;
+  saveData();
+});
 
-if ($("timerPrecision")) {
-    $("timerPrecision").value = data.precision;
+$("timerPrecision").value = String(data.precision);
 
-    $("timerPrecision").addEventListener("change", e => {
-        data.precision = Number(e.target.value);
-        save();
-        renderEverything();
-    });
-}
+$("timerPrecision").addEventListener("change", event => {
+  data.precision = Number(event.target.value);
+  saveData();
+  renderAll();
+});
 
-// ---------------- MAIN RENDER ----------------
+// ---------------- STARTUP ----------------
 
-function renderEverything() {
-    renderSessions();
-    renderStats();
-    renderHistory();
-}
-
-renderEverything();
-resetTimerDisplay();
+renderAll();
 resetStepTimer();
-showPage($("pageSelect")?.value || "timer");
-newScramble();
+showPage("timer");
+makeScramble();
