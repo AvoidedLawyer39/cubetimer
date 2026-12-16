@@ -57,6 +57,7 @@ body {
     margin-top: 9px;
     font-size: 19px;
     font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 .stats {
@@ -79,86 +80,30 @@ body {
     font-variant-numeric: tabular-nums;
 }
 
-.recent {
-    min-height: 0;
-    overflow: hidden;
+.session-manager {
     display: flex;
     flex-direction: column;
+    gap: 9px;
 }
 
-.recent-list {
-    margin-top: 11px;
-    overflow-y: auto;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-
-.recent-list::-webkit-scrollbar {
-    width: 4px;
-}
-
-.recent-list::-webkit-scrollbar-thumb {
-    background: #9aa997;
-}
-
-.solve-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 6px;
-    border-bottom: 1px solid rgba(48,59,50,0.13);
-    font-size: 14px;
-    font-variant-numeric: tabular-nums;
-    gap: 6px;
-}
-
-.solve-number {
-    color: #778174;
-    font-size: 12px;
-}
-
-.solve-time {
-    font-weight: 600;
-}
-
-.solve-actions {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    margin-left: auto;
-}
-
-.solve-action {
-    width: 25px;
-    height: 23px;
+.manager-button {
+    width: 100%;
+    padding: 11px 10px;
     border: 1px solid rgba(48,59,50,0.18);
-    background: rgba(255,255,255,0.28);
+    background: rgba(255,255,255,0.25);
     color: #343b32;
-    font: inherit;
-    font-size: 12px;
-    line-height: 1;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 600;
     cursor: pointer;
+    transition: background 0.15s;
 }
 
-.solve-action:hover {
-    background: rgba(255,255,255,0.65);
+.manager-button:hover {
+    background: rgba(255,255,255,0.55);
 }
 
-.delete-button {
-    font-size: 17px;
-}
-
-.solve-penalty {
-    color: #a56d4c;
-}
-
-.no-solves {
-    margin-top: 7px;
-    color: #718074;
-    font-size: 14px;
-}
+/* Main timer */
 
 .main-area {
     min-width: 0;
@@ -257,6 +202,238 @@ scramble-display {
     background: transparent;
 }
 
+/* Popups */
+
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(35,43,35,0.45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.modal-overlay.open {
+    display: flex;
+}
+
+.modal {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    max-height: 85vh;
+    overflow-y: auto;
+    background: #e3e9df;
+    border: 1px solid rgba(50,60,50,0.2);
+    padding: 28px;
+    box-shadow: 0 15px 50px rgba(0,0,0,0.2);
+}
+
+.large-modal {
+    max-width: 600px;
+}
+
+.modal h2 {
+    font-size: 22px;
+    margin-bottom: 8px;
+}
+
+.modal p {
+    color: #657064;
+    font-size: 14px;
+    margin-bottom: 20px;
+}
+
+.modal-close {
+    position: absolute;
+    top: 12px;
+    right: 15px;
+    border: none;
+    background: transparent;
+    color: #343b32;
+    font-size: 26px;
+    cursor: pointer;
+}
+
+.modal input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid rgba(48,59,50,0.25);
+    background: rgba(255,255,255,0.55);
+    color: #343b32;
+    font-size: 15px;
+    outline: none;
+}
+
+.modal input:focus {
+    border-color: #788b76;
+}
+
+.modal-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    margin-top: 18px;
+}
+
+.primary-button,
+.secondary-button {
+    border: 1px solid rgba(48,59,50,0.2);
+    padding: 10px 14px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.primary-button {
+    background: #c4d0c2;
+    color: #343b32;
+}
+
+.secondary-button {
+    background: transparent;
+    color: #343b32;
+}
+
+.primary-button:hover,
+.secondary-button:hover {
+    filter: brightness(0.96);
+}
+
+/* Session list */
+
+.sessions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.session-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    background: rgba(255,255,255,0.3);
+    border: 1px solid rgba(48,59,50,0.12);
+}
+
+.session-item.active-session {
+    border-color: #879b83;
+    background: rgba(196,208,194,0.5);
+}
+
+.session-item-info {
+    min-width: 0;
+}
+
+.session-item-name {
+    font-weight: 700;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.session-item-count {
+    margin-top: 4px;
+    color: #718074;
+    font-size: 12px;
+}
+
+.session-item-actions {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.session-item-actions button {
+    border: 1px solid rgba(48,59,50,0.18);
+    background: rgba(255,255,255,0.35);
+    color: #343b32;
+    padding: 6px 8px;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.session-item-actions button:hover {
+    background: rgba(255,255,255,0.8);
+}
+
+.empty-sessions {
+    color: #718074;
+    font-size: 14px;
+    padding: 15px 0;
+}
+
+/* Solve list */
+
+.solves-modal-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 55vh;
+    overflow-y: auto;
+}
+
+.solve-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 6px;
+    border-bottom: 1px solid rgba(48,59,50,0.13);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+.solve-number {
+    color: #778174;
+    font-size: 12px;
+    width: 25px;
+}
+
+.solve-time {
+    font-weight: 600;
+}
+
+.solve-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+}
+
+.solve-action {
+    width: 27px;
+    height: 25px;
+    border: 1px solid rgba(48,59,50,0.18);
+    background: rgba(255,255,255,0.28);
+    color: #343b32;
+    font: inherit;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.solve-action:hover {
+    background: rgba(255,255,255,0.65);
+}
+
+.delete-button {
+    font-size: 17px;
+}
+
+.solve-penalty {
+    color: #a56d4c;
+}
+
+.no-solves {
+    color: #718074;
+    font-size: 14px;
+    padding: 12px 0;
+}
+
 /* Hide everything except the timer during a solve */
 
 body.preparing .topbar,
@@ -296,6 +473,15 @@ body.preparing .scramble {
     .scramble-text {
         font-size: 17px;
     }
+
+    .session-item {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .session-item-actions {
+        justify-content: flex-start;
+    }
 }
 
 @media (max-width: 550px) {
@@ -333,4 +519,9 @@ body.preparing .scramble {
     .scramble-text {
         font-size: 15px;
     }
+}
+
+/* Hide open popups while the timer is running */
+body.preparing .modal-overlay {
+    display: none !important;
 }
