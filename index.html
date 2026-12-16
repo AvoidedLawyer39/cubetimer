@@ -12,7 +12,6 @@
 
     <header class="topbar">
         <div class="scramble">
-            <span class="scramble-label">SCRAMBLE</span>
             <span class="scramble-text" id="scrambleText">Generating scramble...</span>
             <button class="new-scramble" id="newScramble" aria-label="Generate new scramble">↻</button>
         </div>
@@ -20,6 +19,7 @@
     </header>
 
     <main class="layout">
+
         <aside class="sidebar">
 
             <div class="session">
@@ -30,30 +30,11 @@
             <div class="stats">
                 <span class="section-label">STATISTICS</span>
 
-                <div class="stat">
-                    <span>Solves</span>
-                    <strong id="solveCount">0</strong>
-                </div>
-
-                <div class="stat">
-                    <span>Best</span>
-                    <strong id="bestTime">--</strong>
-                </div>
-
-                <div class="stat">
-                    <span>Mean</span>
-                    <strong id="meanTime">--</strong>
-                </div>
-
-                <div class="stat">
-                    <span>Ao5</span>
-                    <strong id="ao5">--</strong>
-                </div>
-
-                <div class="stat">
-                    <span>Ao12</span>
-                    <strong id="ao12">--</strong>
-                </div>
+                <div class="stat"><span>Solves</span><strong id="solveCount">0</strong></div>
+                <div class="stat"><span>Best</span><strong id="bestTime">--</strong></div>
+                <div class="stat"><span>Mean</span><strong id="meanTime">--</strong></div>
+                <div class="stat"><span>Ao5</span><strong id="ao5">--</strong></div>
+                <div class="stat"><span>Ao12</span><strong id="ao12">--</strong></div>
             </div>
 
             <div class="recent">
@@ -65,19 +46,22 @@
 
         <section class="main-area">
 
-            <div class="timer-area">
-                <div class="timer" id="timer">0.00</div>
-            </div>
+            <div class="scramble-area">
+                <div class="timer-area">
+                    <div class="timer" id="timer">0.00</div>
+                </div>
 
-            <div class="cube-area">
-                <scramble-display
-                    id="cubeMap"
-                    event="333"
-                    visualization="2D">
-                </scramble-display>
+                <div class="cube-area">
+                    <scramble-display
+                        id="cubeMap"
+                        event="333"
+                        visualization="2D">
+                    </scramble-display>
+                </div>
             </div>
 
         </section>
+
     </main>
 
 </body>
