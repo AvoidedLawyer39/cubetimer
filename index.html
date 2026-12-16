@@ -6,10 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cube Timer</title>
     <link rel="stylesheet" href="style.css">
-
-    <script type="module"
-        src="https://cdn.cubing.net/v0/js/scramble-display">
-    </script>
+    <script src="https://cdn.cubing.net/v0/js/scramble-display" type="module"></script>
 </head>
 <body>
 
@@ -17,38 +14,63 @@
     <div class="brand">cube timer</div>
     <select id="pageSelect">
         <option value="timer">Timer</option>
-        <option value="cfop">CFOP Timer</option>
+        <option value="cfop">Step Timer</option>
         <option value="stats">Statistics</option>
         <option value="settings">Settings</option>
     </select>
 </header>
 
+<!-- Scramble bar -->
+<div class="scramble-bar">
+    <div id="scramble" class="scramble"></div>
+    <button id="newScrambleBtn">Next scramble</button>
+</div>
+
 <main>
-
     <!-- NORMAL TIMER -->
-    <section id="timerPage" class="page">
-        <div class="scramble-area">
-            <div id="scramble" class="scramble"></div>
-            <scramble-display id="cubeMap"></scramble-display>
-            <button id="newScrambleBtn">New scramble</button>
-        </div>
+    <section id="timerPage" class="page active">
+        <aside class="side-panel">
+            <div class="session-heading">
+                <span id="sideSessionName">Session 1</span>
+            </div>
 
-        <div class="timer-area">
+            <div class="side-stats">
+                <div><span>solves</span><strong id="sideCount">0</strong></div>
+                <div><span>best</span><strong id="sideBest">--</strong></div>
+                <div><span>mean</span><strong id="sideMean">--</strong></div>
+                <div><span>ao5</span><strong id="sideAo5">--</strong></div>
+                <div><span>ao12</span><strong id="sideAo12">--</strong></div>
+            </div>
+
+            <div class="side-history-title">Recent solves</div>
+            <div id="solveRows" class="history-list">No solves yet.</div>
+        </aside>
+
+        <div class="timer-center">
             <div id="timer" class="timer">0.00</div>
             <div id="timerHint" class="hint">Press SPACE to start</div>
-            <button id="touchTimerBtn" class="timer-button">START / STOP</button>
             <div id="message" class="message"></div>
+            <button id="touchTimerBtn" class="timer-button">START / STOP</button>
+        </div>
+
+        <div class="cube-panel">
+            <scramble-display
+                id="cubeMap"
+                event="333"
+                visualization="2D"
+                scramble="R U R' U'">
+            </scramble-display>
         </div>
     </section>
 
-    <!-- CFOP TIMER -->
+    <!-- STEP TIMER -->
     <section id="cfopPage" class="page">
-        <div class="scramble-area">
+        <div class="step-scramble">
             <div id="cfopScramble" class="scramble"></div>
-            <button id="cfopNewScramble">New scramble</button>
+            <button id="cfopNewScramble">Next scramble</button>
         </div>
 
-        <div class="cfop-main">
+        <div class="step-center">
             <div id="cfopTimer" class="timer">0.00</div>
             <div id="cfopHint" class="hint">Press SPACE to start</div>
             <button id="cfopTouchBtn" class="timer-button">START / NEXT SPLIT</button>
@@ -79,21 +101,12 @@
             <div class="stat"><span>Solves</span><strong id="countStat">0</strong></div>
         </div>
 
-        <div class="stats-bottom">
-            <div class="history-area">
-                <h3>Recent solves</h3>
-                <div class="history-list" id="solveRows">
-                    No solves yet.
-                </div>
-            </div>
-
-            <div class="stats-actions">
-                <button id="newSessionBtn">New session</button>
-                <button id="renameSessionBtn">Rename session</button>
-                <button id="deleteSessionBtn">Delete session</button>
-                <button id="exportBtn">Export CSV</button>
-                <button id="clearBtn">Clear solves</button>
-            </div>
+        <div class="stats-actions">
+            <button id="newSessionBtn">New session</button>
+            <button id="renameSessionBtn">Rename session</button>
+            <button id="deleteSessionBtn">Delete session</button>
+            <button id="exportBtn">Export CSV</button>
+            <button id="clearBtn">Clear solves</button>
         </div>
     </section>
 
@@ -106,11 +119,6 @@
             <input type="checkbox" id="inspectionToggle">
         </div>
 
-        <p class="setting-description">
-            When enabled, inspection starts before each solve.
-            15 seconds gives a +2 penalty. 17 seconds gives a DNF.
-        </p>
-
         <div class="setting-row">
             <label for="timerPrecision">Timer precision</label>
             <select id="timerPrecision">
@@ -119,7 +127,6 @@
             </select>
         </div>
     </section>
-
 </main>
 
 <script src="script.js"></script>
