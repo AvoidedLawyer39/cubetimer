@@ -59,6 +59,7 @@ body {
     cursor: pointer;
     padding: 0 5px;
     flex-shrink: 0;
+    transition: transform 0.2s;
 }
 
 .new-scramble:hover {
@@ -102,6 +103,7 @@ body {
     display: flex;
     flex-direction: column;
     gap: 17px;
+    flex-shrink: 0;
 }
 
 .stat {
@@ -114,15 +116,63 @@ body {
 
 .stat strong {
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
 }
 
 .recent {
     min-height: 0;
     overflow: hidden;
+    display: flex;
+    flex-direction: column;
 }
 
-.recent p {
-    margin-top: 17px;
+.recent-list {
+    margin-top: 12px;
+    overflow-y: auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.recent-list::-webkit-scrollbar {
+    width: 4px;
+}
+
+.recent-list::-webkit-scrollbar-thumb {
+    background: #9bad9e;
+}
+
+.solve-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 7px;
+    border-bottom: 1px solid rgba(48,59,50,0.12);
+    cursor: pointer;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+.solve-row:hover {
+    background: rgba(255,255,255,0.3);
+}
+
+.solve-number {
+    color: #718074;
+    font-size: 12px;
+}
+
+.solve-time {
+    font-weight: 700;
+}
+
+.solve-penalty {
+    color: #bd7652;
+}
+
+.no-solves {
+    margin-top: 5px;
     color: #718074;
     font-size: 14px;
 }
@@ -174,6 +224,21 @@ scramble-display {
     height: 220px;
     max-width: 100%;
     background: transparent;
+}
+
+/* Hide the interface while solving */
+
+body.preparing .topbar,
+body.preparing .sidebar,
+body.preparing .cube-area {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.topbar,
+.sidebar,
+.cube-area {
+    transition: opacity 0.15s ease;
 }
 
 @media (max-width: 850px) {
