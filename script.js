@@ -1,768 +1,585 @@
 
+import { randomScrambleForEvent } from "https://cdn.cubing.net/v0/js/cubing/scramble";
+
 const $ = id => document.getElementById(id);
 
-// ==========================================
-// STORAGE
-// ==========================================
+const STORAGE_KEY = "my-cube-timer-v2";
 
-let sessions = [];
-
-try {
-    sessions = JSON.parse(localStorage.getItem("cubeSessions")) || [];
-} catch {
-    sessions = [];
-}
-
-if (!sessions.length) {
-    sessions = [{ name: "Session 1", solves: [] }];
-}
-
-let currentSession = 0;
-
-function saveData() {
-    localStorage.setItem("cubeSessions", JSON.stringify(sessions));
-}
-
-function getSolves() {
-    return sessions[currentSession].solves;
-}
-
-// ==========================================
-// SETTINGS
-// ==========================================
-
-let precision = Number(localStorage.getItem("timerPrecision") || 2);
-let inspectionEnabled =
-    localStorage.getItem("inspectionEnabled") === "true";
-
-$("inspectionToggle").checked = inspectionEnabled;
-$("timerPrecision").value = String(precision);
-
-$("inspectionToggle").addEventListener("change", e => {
-    inspectionEnabled = e.target.checked;
-    localStorage.setItem("inspectionEnabled", inspectionEnabled);
-});
-
-$("timerPrecision").addEventListener("change", e => {
-    precision = Number(e.target.value);
-    localStorage.setItem("timerPrecision", precision);
-});
-
-function fmt(ms) {
-    if (ms === Infinity) return "DNF";
-    if (ms === null || ms === undefined) return "--";
-    return (ms / 1000).toFixed(precision);
-}
-
-// ==========================================
-// SCRAMBLE GENERATION
-// ==========================================
-
-let scramble = "";
-let scrambleModule = null;
-let scrambleLoading = false;
-
-async function generateScramble() {
-    if (scrambleLoading) return null;
-
-    scrambleLoading = true;
-
-    try {
-        if (!scrambleModule) {
-            scrambleModule = await import(
-                "https://cdn.cubing.net/v0/js/cubing/scramble"
-            );
-        }
-
-        const result =
-            await scrambleModule.randomScrambleForEvent("333");
-
-        return result.toString();
-    } catch (error) {
-        console.error("Scramble generation failed:", error);
-        $("scramble").textContent = "Scramble could not load.";
-        return null;
-    } finally {
-        scrambleLoading = false;
-    }
-}
-
-async function newScramble() {
-    const next = await generateScramble();
-    if (!next) return;
-
-    scramble = next;
-    $("scramble").textContent = scramble;
-
-    const cube = $("cubeMap");
-
-    // Update the actual scramble visualization.
-    await customElements.whenDefined("scramble-display");
-
-    cube.setAttribute("event", "333");
-    cube.setAttribute("visualization", "2D");
-    cube.setAttribute("scramble", scramble);
-}
-
-$("newScrambleBtn").addEventListener("click", newScramble);
-
-// ==========================================
-// PAGE SWITCHING
-// ==========================================
-
-const pages = {
-    timer: $("timerPage"),
-    step: $("stepPage"),
-    stats: $("statsPage"),
-    settings: $("settingsPage")
+let data = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+    sessions: [{ id: 1, name: "Session 1", solves: [] }],
+    currentSession: 1,
+    nextSessionId: 2,
+    inspectionEnabled: false,
+    precision: 2
 };
 
-function switchPage(name) {
-    Object.entries(pages).forEach(([key, page]) => {
-        page.classList.toggle("active", key === name);
-    });
-
-    $("pageSelect").value = name;
-}
-
-$("pageSelect").addEventListener("change", e => {
-    switchPage(e.target.value);
-});
-
-switchPage("timer");
-
-// ==========================================
-// NORMAL TIMER
-// ==========================================
-
-let timerPhase = "idle";
-let timerStart = 0;
+let scramble = "";
+let running = false;
+let holding = false;
+let holdTimeout = null;
+let startTime = 0;
 let inspectionStart = 0;
+let inspectionTimer = null;
 let inspectionPenalty = 0;
-let timerInterval = null;
+let stepStage = 0;
+let stepStart = 0;
+let stepSplits = [];
+let currentPage = "timer";
 
-let normalArming = false;
-let normalArmed = false;
-let normalArmTimeout = null;
+const STEP_NAMES = ["Cross", "F2L", "OLL", "PLL"];
 
-function updateNormalDisplay() {
-    if (timerPhase === "running") {
-        $("timer").textContent = fmt(
-            Date.now() - timerStart + inspectionPenalty
-        );
-    }
+function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
 
-    if (timerPhase === "inspection") {
-        const seconds = (Date.now() - inspectionStart) / 1000;
+function session() {
+    return data.sessions.find(s => s.id === data.currentSession)
+        || data.sessions[0];
+}
 
-        if (seconds >= 17) {
-            clearInterval(timerInterval);
-            timerPhase = "idle";
+function solves() {
+    return session()?.solves || [];
+}
 
-            $("timer").textContent = "DNF";
-            $("timerHint").textContent = "Inspection exceeded";
+function formatTime(ms, decimals = data.precision) {
+    if (ms == null || !Number.isFinite(ms)) return "--";
 
-            saveSolve(Infinity, "normal");
-            newScramble();
-            return;
+    const seconds = ms / 1000;
+    return seconds.toFixed(decimals);
+}
+
+function elapsed() {
+    return performance.now() - startTime;
+}
+
+function setText(id, value) {
+    const el = $(id);
+    if (el) el.textContent = value;
+}
+
+function setDisplay(id, visible) {
+    const el = $(id);
+    if (el) el.style.display = visible ? "" : "none";
+}
+
+// ---------------- SCRAMBLE ----------------
+
+async function newScramble() {
+    const scrambleElement = $("scramble") || $("cfopScramble");
+
+    if (scrambleElement) scrambleElement.textContent = "Generating...";
+
+    try {
+        const result = await randomScrambleForEvent("333");
+        scramble = result.toString();
+
+        if ($("scramble")) $("scramble").textContent = scramble;
+        if ($("cfopScramble")) $("cfopScramble").textContent = scramble;
+
+        const cube = $("cubeMap");
+
+        if (cube) {
+            await customElements.whenDefined("scramble-display");
+            cube.setAttribute("event", "333");
+            cube.setAttribute("visualization", "2D");
+            cube.setAttribute("scramble", scramble);
         }
-
-        $("timer").textContent =
-            seconds >= 15 ? "+2" : Math.ceil(15 - seconds);
-    }
-}
-
-function beginInspection() {
-    timerPhase = "inspection";
-    inspectionStart = Date.now();
-
-    $("timer").textContent = "15";
-    $("timerHint").textContent = "Inspection";
-    $("message").textContent = "";
-
-    clearInterval(timerInterval);
-    timerInterval = setInterval(updateNormalDisplay, 30);
-}
-
-function armNormalTimer() {
-    if (timerPhase === "running" || normalArming) return;
-
-    normalArming = true;
-    normalArmed = false;
-
-    $("timer").style.color = "#d22";
-    $("timerHint").textContent = "Hold...";
-
-    normalArmTimeout = setTimeout(() => {
-        normalArmed = true;
-        $("timer").style.color = "#16a000";
-        $("timerHint").textContent = "Release to start";
-    }, 450);
-}
-
-function releaseNormalTimer() {
-    if (!normalArming) return;
-
-    clearTimeout(normalArmTimeout);
-
-    const ready = normalArmed;
-
-    normalArming = false;
-    normalArmed = false;
-
-    $("timer").style.color = "";
-
-    if (!ready) {
-        $("timerHint").textContent =
-            "Hold SPACE until green, then release";
-        return;
-    }
-
-    if (timerPhase === "inspection") {
-        const seconds = (Date.now() - inspectionStart) / 1000;
-
-        if (seconds >= 17) {
-            timerPhase = "idle";
-            $("timer").textContent = "DNF";
-            $("timerHint").textContent = "Inspection exceeded";
-            return;
+    } catch (error) {
+        console.error("Scramble generation failed:", error);
+        if (scrambleElement) {
+            scrambleElement.textContent = "Scramble failed to load.";
         }
-
-        inspectionPenalty = seconds >= 15 ? 2000 : 0;
-    } else {
-        inspectionPenalty = 0;
     }
-
-    timerPhase = "running";
-    timerStart = Date.now();
-
-    $("timerHint").textContent = "Solving...";
-    $("message").textContent = "";
-
-    clearInterval(timerInterval);
-    timerInterval = setInterval(updateNormalDisplay, 10);
 }
 
-function cancelNormalArming() {
-    clearTimeout(normalArmTimeout);
-    normalArming = false;
-    normalArmed = false;
+if ($("newScrambleBtn")) {
+    $("newScrambleBtn").addEventListener("click", newScramble);
+}
 
-    $("timer").style.color = "";
-    $("timerHint").textContent =
-        "Hold SPACE until green, then release";
+if ($("cfopNewScramble")) {
+    $("cfopNewScramble").addEventListener("click", newScramble);
+}
+
+// ---------------- PAGE NAVIGATION ----------------
+
+function showPage(page) {
+    currentPage = page;
+
+    const pages = {
+        timer: ["timerPage"],
+        step: ["stepPage", "cfopPage"],
+        stats: ["statsPage"],
+        settings: ["settingsPage"]
+    };
+
+    for (const [name, ids] of Object.entries(pages)) {
+        ids.forEach(id => setDisplay(id, name === page));
+    }
+}
+
+if ($("pageSelect")) {
+    $("pageSelect").addEventListener("change", e => {
+        showPage(e.target.value);
+    });
+}
+
+// ---------------- NORMAL TIMER ----------------
+
+function resetTimerDisplay() {
+    setText("timer", "0.00");
+    setText("timerHint", "Hold SPACE to start");
+    setText("message", "");
+}
+
+function startInspection() {
+    inspectionStart = performance.now();
+    inspectionPenalty = 0;
+
+    clearInterval(inspectionTimer);
+
+    inspectionTimer = setInterval(() => {
+        const seconds = Math.floor((performance.now() - inspectionStart) / 1000);
+        const remaining = 15 - seconds;
+
+        if (remaining >= 0) {
+            setText("timer", remaining.toString());
+        } else if (remaining <= -2) {
+            inspectionPenalty = 1;
+            setText("timer", "DNF");
+        } else {
+            inspectionPenalty = 2;
+            setText("timer", "+2");
+        }
+    }, 50);
+}
+
+function startNormalTimer() {
+    clearInterval(inspectionTimer);
+    running = true;
+    startTime = performance.now();
+
+    setText("timerHint", "Press SPACE to stop");
+    setText("message", "");
+
+    requestAnimationFrame(updateNormalTimer);
+}
+
+function updateNormalTimer() {
+    if (!running) return;
+
+    setText("timer", formatTime(elapsed()));
+    requestAnimationFrame(updateNormalTimer);
 }
 
 function stopNormalTimer() {
-    if (timerPhase !== "running") return;
+    if (!running) return;
 
-    clearInterval(timerInterval);
+    running = false;
 
-    const total =
-        Date.now() - timerStart + inspectionPenalty;
+    const time = elapsed() + inspectionPenalty * 1000;
 
-    timerPhase = "idle";
+    addSolve({
+        time,
+        penalty: inspectionPenalty,
+        scramble,
+        date: Date.now(),
+        splits: null
+    });
 
-    $("timer").textContent = fmt(total);
-    $("timerHint").textContent = "Solve saved";
-
-    saveSolve(total, "normal");
+    resetTimerDisplay();
     newScramble();
 }
 
-function normalKeyDown() {
-    if (timerPhase === "running") {
-        stopNormalTimer();
-        return;
-    }
-
-    if (timerPhase === "idle" && inspectionEnabled) {
-        beginInspection();
-        return;
-    }
-
-    armNormalTimer();
+function addSolve(solve) {
+    session().solves.push(solve);
+    save();
+    renderEverything();
 }
 
-// ==========================================
-// STEP TIMER
-// ==========================================
-
-let stepPhase = "idle";
-let stepStart = 0;
-let stepLast = 0;
-let stepSplits = [];
-let stepInterval = null;
-
-let stepArming = false;
-let stepArmed = false;
-let stepArmTimeout = null;
-
-const stepNames = ["Cross", "F2L", "OLL", "PLL"];
+// ---------------- STEP TIMER ----------------
 
 function resetStepTimer() {
-    clearInterval(stepInterval);
-
-    stepPhase = "idle";
+    stepStage = 0;
     stepSplits = [];
 
-    $("stepTimer").textContent = "0.00";
-    $("stepHint").textContent =
-        "Hold SPACE until green, then release";
+    setText("stepTimer", "0.00");
+    setText("stepHint", "Hold SPACE to start");
 
-    stepNames.forEach(name => {
-        $("split" + name).textContent = "--";
-    });
-
-    $("splitTotal").textContent = "--";
+    ["splitCross", "splitF2L", "splitOLL", "splitPLL", "splitTotal"]
+        .forEach(id => setText(id, "--"));
 }
 
-function armStepTimer() {
-    if (stepPhase !== "idle" || stepArming) return;
+function startStepTimer() {
+    running = true;
+    stepStart = performance.now();
+    startTime = stepStart;
+    stepStage = 0;
+    stepSplits = [];
 
-    stepArming = true;
-    stepArmed = false;
-
-    $("stepTimer").style.color = "#d22";
-    $("stepHint").textContent = "Hold...";
-
-    stepArmTimeout = setTimeout(() => {
-        stepArmed = true;
-        $("stepTimer").style.color = "#16a000";
-        $("stepHint").textContent = "Release to start";
-    }, 450);
+    setText("stepHint", "Press SPACE for Cross");
+    requestAnimationFrame(updateStepTimer);
 }
 
-function releaseStepTimer() {
-    if (!stepArming) return;
+function updateStepTimer() {
+    if (!running || currentPage !== "step") return;
 
-    clearTimeout(stepArmTimeout);
-
-    const ready = stepArmed;
-
-    stepArming = false;
-    stepArmed = false;
-
-    $("stepTimer").style.color = "";
-
-    if (!ready) {
-        $("stepHint").textContent =
-            "Hold SPACE until green, then release";
-        return;
-    }
-
-    stepPhase = "running";
-    stepStart = Date.now();
-    stepLast = stepStart;
-
-    $("stepHint").textContent = "Press SPACE for Cross";
-
-    clearInterval(stepInterval);
-
-    stepInterval = setInterval(() => {
-        $("stepTimer").textContent =
-            fmt(Date.now() - stepStart);
-    }, 10);
+    setText("stepTimer", formatTime(performance.now() - stepStart));
+    requestAnimationFrame(updateStepTimer);
 }
 
 function recordStep() {
-    if (stepPhase !== "running") return;
+    if (!running) return;
 
-    const now = Date.now();
-    const split = now - stepLast;
+    const now = performance.now();
+    const split = now - stepStart;
 
     stepSplits.push(split);
-    stepLast = now;
 
-    const index = stepSplits.length - 1;
+    const ids = ["splitCross", "splitF2L", "splitOLL", "splitPLL"];
+    setText(ids[stepStage], formatTime(split));
 
-    $("split" + stepNames[index]).textContent = fmt(split);
+    stepStage++;
 
-    if (stepSplits.length === 4) {
-        const total = now - stepStart;
+    if (stepStage < 4) {
+        setText("stepHint", `Press SPACE for ${STEP_NAMES[stepStage]}`);
+    } else {
+        running = false;
 
-        clearInterval(stepInterval);
-        stepPhase = "idle";
+        const total = now - startTime;
+        setText("splitTotal", formatTime(total));
+        setText("stepTimer", formatTime(total));
+        setText("stepHint", "Solve complete!");
 
-        $("stepTimer").textContent = fmt(total);
-        $("splitTotal").textContent = fmt(total);
-        $("stepHint").textContent = "Solve saved!";
+        addSolve({
+            time: total,
+            penalty: 0,
+            scramble,
+            date: Date.now(),
+            splits: [...stepSplits]
+        });
 
-        saveSolve(total, "step", [...stepSplits]);
         newScramble();
+    }
+}
+
+// ---------------- SPACEBAR CONTROLS ----------------
+
+function beginHold() {
+    if (holding || running) return;
+
+    holding = true;
+
+    const timer = currentPage === "step" ? $("stepTimer") : $("timer");
+    if (timer) timer.style.color = "#48a868";
+
+    holdTimeout = setTimeout(() => {
+        if (!holding) return;
+
+        if (currentPage === "step") {
+            startStepTimer();
+        } else if (currentPage === "timer") {
+            startNormalTimer();
+        }
+    }, 350);
+}
+
+function endHold() {
+    if (!holding) return;
+
+    holding = false;
+    clearTimeout(holdTimeout);
+
+    const timer = currentPage === "step" ? $("stepTimer") : $("timer");
+    if (timer) timer.style.color = "";
+
+    if (!running) {
+        if (currentPage === "timer" && data.inspectionEnabled) {
+            startInspection();
+        }
+    }
+}
+
+function spacePressed() {
+    if (currentPage === "step") {
+        if (running) {
+            recordStep();
+        } else {
+            beginHold();
+        }
         return;
     }
 
-    $("stepHint").textContent =
-        "Press SPACE for " + stepNames[stepSplits.length];
-}
-
-function stepKeyDown() {
-    if (stepPhase === "idle") {
-        armStepTimer();
-    } else {
-        recordStep();
+    if (currentPage === "timer") {
+        if (running) {
+            stopNormalTimer();
+        } else {
+            beginHold();
+        }
     }
 }
 
-// ==========================================
-// MOUSE / TOUCH BUTTONS
-// ==========================================
-
-function setupPointerButton(button, onDown, onUp) {
-    let pointerActive = false;
-
-    button.addEventListener("pointerdown", e => {
-        e.preventDefault();
-
-        if (pointerActive) return;
-        pointerActive = true;
-
-        button.setPointerCapture(e.pointerId);
-        onDown();
-    });
-
-    button.addEventListener("pointerup", e => {
-        e.preventDefault();
-
-        if (!pointerActive) return;
-        pointerActive = false;
-
-        onUp();
-    });
-
-    button.addEventListener("pointercancel", () => {
-        if (!pointerActive) return;
-        pointerActive = false;
-        onUp();
-    });
-
-    button.addEventListener("click", e => {
-        e.preventDefault();
-    });
-}
-
-setupPointerButton(
-    $("touchTimerBtn"),
-    () => {
-        if (timerPhase === "running") {
-            stopNormalTimer();
-        } else if (timerPhase === "idle" && inspectionEnabled) {
-            beginInspection();
-        } else {
-            armNormalTimer();
-        }
-    },
-    releaseNormalTimer
-);
-
-setupPointerButton(
-    $("stepTouchBtn"),
-    () => {
-        if (stepPhase === "running") {
-            recordStep();
-        } else {
-            armStepTimer();
-        }
-    },
-    releaseStepTimer
-);
-
-// ==========================================
-// KEYBOARD
-// ==========================================
-
-let spaceHeld = false;
-
 document.addEventListener("keydown", e => {
-    if (e.code !== "Space") return;
+    if (e.code !== "Space" || e.repeat) return;
+
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
+        return;
+    }
 
     e.preventDefault();
 
-    if (
-        e.target.matches("input, select, textarea") ||
-        e.target.isContentEditable
-    ) return;
-
-    if (spaceHeld || e.repeat) return;
-
-    spaceHeld = true;
-
-    if (pages.timer.classList.contains("active")) {
-        normalKeyDown();
-    } else if (pages.step.classList.contains("active")) {
-        stepKeyDown();
+    if (!running) {
+        spacePressed();
+    } else {
+        spacePressed();
     }
 });
 
 document.addEventListener("keyup", e => {
     if (e.code !== "Space") return;
-
     e.preventDefault();
-    spaceHeld = false;
+    endHold();
+});
 
-    if (pages.timer.classList.contains("active")) {
-        releaseNormalTimer();
-    } else if (pages.step.classList.contains("active")) {
-        releaseStepTimer();
+document.addEventListener("pointerdown", e => {
+    if (e.target.closest("button, select, input, textarea")) return;
+
+    if (currentPage === "timer" || currentPage === "step") {
+        if (running) {
+            spacePressed();
+        } else {
+            beginHold();
+        }
     }
 });
 
-window.addEventListener("blur", () => {
-    spaceHeld = false;
+document.addEventListener("pointerup", endHold);
+document.addEventListener("pointercancel", endHold);
 
-    if (normalArming) cancelNormalArming();
+// ---------------- SESSIONS ----------------
 
-    if (stepArming) {
-        clearTimeout(stepArmTimeout);
-        stepArming = false;
-        stepArmed = false;
-        $("stepTimer").style.color = "";
-        $("stepHint").textContent =
-            "Hold SPACE until green, then release";
-    }
-});
+function renderSessions() {
+    const select = $("sessionSelect");
+    if (!select) return;
 
-// ==========================================
-// SAVE SOLVES
-// ==========================================
+    select.innerHTML = "";
 
-function saveSolve(time, type, splits = null) {
-    getSolves().push({
-        time,
-        scramble,
-        type,
-        splits,
-        date: Date.now()
+    data.sessions.forEach(s => {
+        const option = document.createElement("option");
+        option.value = s.id;
+        option.textContent = s.name;
+        option.selected = s.id === data.currentSession;
+        select.appendChild(option);
     });
-
-    saveData();
-    updateStats();
 }
 
-// ==========================================
-// STATISTICS
-// ==========================================
-
-function average(values) {
-    if (!values.length) return null;
-
-    return values.reduce((a, b) => a + b, 0) / values.length;
+if ($("sessionSelect")) {
+    $("sessionSelect").addEventListener("change", e => {
+        data.currentSession = Number(e.target.value);
+        save();
+        renderEverything();
+    });
 }
 
-function rollingAverage(n) {
-    const recent = getSolves().slice(-n);
-
-    if (recent.length < n) return null;
-
-    const sorted = recent.map(s => s.time).sort((a, b) => a - b);
-
-    if (n >= 5) {
-        return average(sorted.slice(1, -1));
-    }
-
-    return average(sorted);
+if ($("newSessionBtn")) {
+    $("newSessionBtn").addEventListener("click", () => {
+        const id = data.nextSessionId++;
+        data.sessions.push({
+            id,
+            name: `Session ${id}`,
+            solves: []
+        });
+        data.currentSession = id;
+        save();
+        renderEverything();
+    });
 }
 
-function meanTime() {
-    const times = getSolves().map(s => s.time);
+if ($("renameSessionBtn")) {
+    $("renameSessionBtn").addEventListener("click", () => {
+        const name = prompt("Enter a session name:", session().name);
+        if (name?.trim()) {
+            session().name = name.trim();
+            save();
+            renderEverything();
+        }
+    });
+}
+
+if ($("deleteSessionBtn")) {
+    $("deleteSessionBtn").addEventListener("click", () => {
+        if (data.sessions.length <= 1) {
+            alert("You need at least one session.");
+            return;
+        }
+
+        if (!confirm("Delete this session and all its solves?")) return;
+
+        data.sessions = data.sessions.filter(s => s.id !== data.currentSession);
+        data.currentSession = data.sessions[0].id;
+        save();
+        renderEverything();
+    });
+}
+
+// ---------------- STATISTICS ----------------
+
+function validTimes() {
+    return solves()
+        .filter(s => s.penalty !== "DNF")
+        .map(s => s.time + (s.penalty === 2 ? 2000 : 0))
+        .filter(Number.isFinite);
+}
+
+function average(arr) {
+    if (!arr.length) return null;
+    return arr.reduce((a, b) => a + b, 0) / arr.length;
+}
+
+function ao(count) {
+    const all = solves();
+    if (all.length < count) return null;
+
+    const recent = all.slice(-count);
+    const times = recent
+        .filter(s => s.penalty !== "DNF")
+        .map(s => s.time + (s.penalty === 2 ? 2000 : 0))
+        .sort((a, b) => a - b);
+
+    if (recent.some(s => s.penalty === "DNF") && count <= 3) return null;
+    if (times.length < count - 2) return null;
+
+    if (count >= 5) times.shift();
+    times.pop();
+
     return average(times);
 }
 
-function bestTime() {
-    const valid = getSolves()
-        .map(s => s.time)
-        .filter(t => t !== Infinity);
+function renderStats() {
+    const all = solves();
+    const times = validTimes();
 
-    return valid.length ? Math.min(...valid) : null;
+    const best = times.length ? Math.min(...times) : null;
+    const mean = average(times);
+
+    setText("bestStat", formatTime(best));
+    setText("meanStat", formatTime(mean));
+    setText("ao3Stat", formatTime(ao(3)));
+    setText("ao5Stat", formatTime(ao(5)));
+    setText("ao12Stat", formatTime(ao(12)));
+    setText("countStat", all.length);
+
+    setText("sideCount", all.length);
+    setText("sideBest", formatTime(best));
+    setText("sideMean", formatTime(mean));
+    setText("sideAo5", formatTime(ao(5)));
+    setText("sideAo12", formatTime(ao(12)));
+
+    setText("sideSessionName", session().name);
 }
-
-function updateStats() {
-    const all = getSolves();
-
-    const best = bestTime();
-    const mean = meanTime();
-    const ao3 = rollingAverage(3);
-    const ao5 = rollingAverage(5);
-    const ao12 = rollingAverage(12);
-
-    $("bestStat").textContent = fmt(best);
-    $("meanStat").textContent = fmt(mean);
-    $("ao3Stat").textContent = fmt(ao3);
-    $("ao5Stat").textContent = fmt(ao5);
-    $("ao12Stat").textContent = fmt(ao12);
-    $("countStat").textContent = all.length;
-
-    $("sideCount").textContent = all.length;
-    $("sideBest").textContent = fmt(best);
-    $("sideMean").textContent = fmt(mean);
-    $("sideAo5").textContent = fmt(ao5);
-    $("sideAo12").textContent = fmt(ao12);
-
-    renderHistory();
-}
-
-// ==========================================
-// HISTORY
-// ==========================================
 
 function renderHistory() {
-    const side = $("solveRows");
-    const full = $("statsHistory");
+    const history = $("statsHistory");
+    const rows = $("solveRows");
 
-    side.innerHTML = "";
-    full.innerHTML = "";
+    [history, rows].filter(Boolean).forEach(container => {
+        container.innerHTML = "";
 
-    const all = getSolves();
-
-    if (!all.length) {
-        side.textContent = "No solves yet.";
-        full.textContent = "No solves yet.";
-        return;
-    }
-
-    all.slice().reverse().forEach((solve, index) => {
-        const number = all.length - index;
-
-        const makeRow = () => {
+        [...solves()].reverse().forEach((s, index) => {
             const row = document.createElement("div");
             row.className = "solve-row";
 
-            const label = document.createElement("span");
-            label.textContent = "#" + number;
+            const originalIndex = solves().length - index;
 
-            const time = document.createElement("strong");
-            time.textContent = fmt(solve.time);
+            const time = s.penalty === "DNF"
+                ? "DNF"
+                : formatTime(s.time + (s.penalty === 2 ? 2000 : 0));
 
-            row.append(label, time);
-            return row;
-        };
-
-        side.appendChild(makeRow());
-        full.appendChild(makeRow());
+            row.textContent = `#${originalIndex}     ${time}`;
+            container.appendChild(row);
+        });
     });
 }
 
-// ==========================================
-// SESSIONS
-// ==========================================
+// ---------------- CSV EXPORT ----------------
 
-function updateSessions() {
-    const select = $("sessionSelect");
-    select.innerHTML = "";
+if ($("exportBtn")) {
+    $("exportBtn").addEventListener("click", () => {
+        const rows = [
+            ["Number", "Time", "Penalty", "Scramble", "Date", "Cross", "F2L", "OLL", "PLL"]
+        ];
 
-    sessions.forEach((session, index) => {
-        const option = document.createElement("option");
-        option.value = index;
-        option.textContent = session.name;
-        select.appendChild(option);
+        solves().forEach((s, i) => {
+            rows.push([
+                i + 1,
+                s.time,
+                s.penalty || "",
+                s.scramble || "",
+                new Date(s.date).toISOString(),
+                ...(s.splits || ["", "", "", ""])
+            ]);
+        });
+
+        const csv = rows.map(row =>
+            row.map(value =>
+                `"${String(value ?? "").replaceAll('"', '""')}"`
+            ).join(",")
+        ).join("\n");
+
+        const blob = new Blob([csv], { type: "text/csv" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.download = `${session().name}.csv`;
+        link.click();
+
+        URL.revokeObjectURL(url);
     });
-
-    select.value = currentSession;
-    $("sideSessionName").textContent =
-        sessions[currentSession].name;
 }
 
-$("sessionSelect").addEventListener("change", e => {
-    currentSession = Number(e.target.value);
-    updateSessions();
-    updateStats();
-});
+// ---------------- CLEAR SOLVES ----------------
 
-$("newSessionBtn").addEventListener("click", () => {
-    const name = prompt("Session name:");
-    if (!name || !name.trim()) return;
+if ($("clearBtn")) {
+    $("clearBtn").addEventListener("click", () => {
+        if (!confirm("Delete every solve in this session?")) return;
 
-    sessions.push({
-        name: name.trim(),
-        solves: []
+        session().solves = [];
+        save();
+        renderEverything();
     });
+}
 
-    currentSession = sessions.length - 1;
+// ---------------- SETTINGS ----------------
 
-    saveData();
-    updateSessions();
-    updateStats();
-});
+if ($("inspectionToggle")) {
+    $("inspectionToggle").checked = data.inspectionEnabled;
 
-$("renameSessionBtn").addEventListener("click", () => {
-    const name = prompt(
-        "New session name:",
-        sessions[currentSession].name
-    );
-
-    if (!name || !name.trim()) return;
-
-    sessions[currentSession].name = name.trim();
-
-    saveData();
-    updateSessions();
-});
-
-$("deleteSessionBtn").addEventListener("click", () => {
-    if (sessions.length === 1) {
-        alert("You need at least one session.");
-        return;
-    }
-
-    if (!confirm("Delete this session and its solves?")) return;
-
-    sessions.splice(currentSession, 1);
-    currentSession = 0;
-
-    saveData();
-    updateSessions();
-    updateStats();
-});
-
-$("clearBtn").addEventListener("click", () => {
-    if (!confirm("Clear all solves in this session?")) return;
-
-    sessions[currentSession].solves = [];
-
-    saveData();
-    updateStats();
-});
-
-// ==========================================
-// CSV EXPORT
-// ==========================================
-
-$("exportBtn").addEventListener("click", () => {
-    const rows = [
-        ["Solve", "Time", "Date", "Type", "Cross", "F2L", "OLL", "PLL"]
-    ];
-
-    getSolves().forEach((solve, index) => {
-        rows.push([
-            index + 1,
-            solve.time === Infinity ? "DNF" : solve.time,
-            new Date(solve.date).toISOString(),
-            solve.type || "normal",
-            ...(solve.splits || ["", "", "", ""])
-        ]);
+    $("inspectionToggle").addEventListener("change", e => {
+        data.inspectionEnabled = e.target.checked;
+        save();
     });
+}
 
-    const csv = rows.map(row =>
-        row.map(value => `"${value ?? ""}"`).join(",")
-    ).join("\n");
+if ($("timerPrecision")) {
+    $("timerPrecision").value = data.precision;
 
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
+    $("timerPrecision").addEventListener("change", e => {
+        data.precision = Number(e.target.value);
+        save();
+        renderEverything();
+    });
+}
 
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "cube-solves.csv";
-    link.click();
+// ---------------- MAIN RENDER ----------------
 
-    URL.revokeObjectURL(url);
-});
+function renderEverything() {
+    renderSessions();
+    renderStats();
+    renderHistory();
+}
 
-// ==========================================
-// STARTUP
-// ==========================================
-
-updateSessions();
-updateStats();
+renderEverything();
+resetTimerDisplay();
 resetStepTimer();
+showPage($("pageSelect")?.value || "timer");
 newScramble();
