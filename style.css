@@ -1,3 +1,4 @@
+
 * {
     box-sizing: border-box;
     margin: 0;
@@ -58,7 +59,6 @@ body {
     cursor: pointer;
     padding: 0 5px;
     flex-shrink: 0;
-    transition: transform 0.2s;
 }
 
 .new-scramble:hover {
@@ -149,6 +149,16 @@ body {
     letter-spacing: -10px;
     color: #303b32;
     font-variant-numeric: tabular-nums;
+    transition: color 0.12s;
+    user-select: none;
+}
+
+.timer.ready {
+    color: #36a85b;
+}
+
+.timer.running {
+    color: #303b32;
 }
 
 .cube-area {
