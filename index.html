@@ -11,17 +11,12 @@
 <body>
 
     <header class="topbar">
-        <div class="scramble">
-            <span class="scramble-text" id="scrambleText">Generating scramble...</span>
-            <button class="new-scramble" id="newScramble" aria-label="Generate new scramble">↻</button>
-        </div>
         <button class="menu-button">☰</button>
     </header>
 
     <main class="layout">
 
         <aside class="sidebar">
-
             <div class="session">
                 <span class="section-label">SESSION</span>
                 <h2>Default</h2>
@@ -29,7 +24,6 @@
 
             <div class="stats">
                 <span class="section-label">STATISTICS</span>
-
                 <div class="stat"><span>Solves</span><strong id="solveCount">0</strong></div>
                 <div class="stat"><span>Best</span><strong id="bestTime">--</strong></div>
                 <div class="stat"><span>Mean</span><strong id="meanTime">--</strong></div>
@@ -41,27 +35,30 @@
                 <span class="section-label">RECENT SOLVES</span>
                 <div id="recentList" class="recent-list"></div>
             </div>
-
         </aside>
 
         <section class="main-area">
 
-            <div class="scramble-area">
+            <div class="timer-column">
+                <div class="scramble">
+                    <span class="scramble-text" id="scrambleText">Generating scramble...</span>
+                    <button class="new-scramble" id="newScramble" title="New scramble">↻</button>
+                </div>
+
                 <div class="timer-area">
                     <div class="timer" id="timer">0.00</div>
                 </div>
+            </div>
 
-                <div class="cube-area">
-                    <scramble-display
-                        id="cubeMap"
-                        event="333"
-                        visualization="2D">
-                    </scramble-display>
-                </div>
+            <div class="cube-area">
+                <scramble-display
+                    id="cubeMap"
+                    event="333"
+                    visualization="2D">
+                </scramble-display>
             </div>
 
         </section>
-
     </main>
 
 </body>
