@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f8">
+  <title>CubeTimer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#"><span class="brand-mark">▦</span> CubeTimer</a>
+    <div class="top-actions">
+      <label class="session-label" for="sessionSelect">SESSION</label>
+      <select id="sessionSelect" aria-label="Current session"></select>
+      <button id="newSessionBtn" class="small-btn" title="Create session">＋</button>
+      <button id="renameSessionBtn" class="small-btn" title="Rename session">✎</button>
+      <button id="deleteSessionBtn" class="small-btn danger-text" title="Delete session">×</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="timer-panel panel">
+      <div class="scramble-head">
+        <span class="eyebrow">3×3×3 SCRAMBLE</span>
+        <button id="newScrambleBtn" class="text-btn">↻ New scramble</button>
+      </div>
+      <div id="scramble" class="scramble" aria-live="polite">Loading scramble…</div>
+
+      <div class="timer-area">
+        <div id="timer" class="timer" role="timer" aria-live="off">0.00</div>
+        <div id="timerHint" class="timer-hint">HOLD SPACE TO READY · RELEASE TO START</div>
+        <button id="touchTimerBtn" class="touch-timer">TAP TO START</button>
+      </div>
+
+      <div class="timer-bottom">
+        <div class="inspection-control">
+          <label class="switch-line">
+            <input id="inspectionToggle" type="checkbox" checked>
+            <span class="switch"></span>
+            <span>15-second inspection</span>
+          </label>
+        </div>
+        <div class="keyboard-note"><kbd>SPACE</kbd> start / stop <span>·</span> <kbd>ESC</kbd> reset</div>
+      </div>
+      <div id="message" class="message" role="status"></div>
+    </section>
+
+    <section class="stats-grid">
+      <article class="stat-card panel"><span>BEST</span><strong id="bestStat">—</strong></article>
+      <article class="stat-card panel"><span>MEAN</span><strong id="meanStat">—</strong></article>
+      <article class="stat-card panel"><span>AO5</span><strong id="ao5Stat">—</strong></article>
+      <article class="stat-card panel"><span>AO12</span><strong id="ao12Stat">—</strong></article>
+    </section>
+
+    <section class="panel history-panel">
+      <div class="section-heading">
+        <div><span class="eyebrow">YOUR SESSION</span><h2>Times</h2></div>
+        <div class="history-actions">
+          <button id="exportBtn" class="outline-btn">Export CSV</button>
+          <button id="clearBtn" class="outline-btn danger-outline">Clear</button>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="chart" aria-label="Solve times graph"></canvas><div id="chartEmpty" class="chart-empty">Your solve graph will appear here.</div></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>TIME</th><th>AO5</th><th>AO12</th><th>SCRAMBLE</th><th></th></tr></thead>
+          <tbody id="solveRows"><tr><td colspan="6" class="empty-row">No solves yet. Start the timer!</td></tr></tbody>
+        </table>
+      </div>
+      <p class="footnote">Times are saved in this browser on this device. Clearing browser data may erase them.</p>
+    </section>
+  </main>
+
+  <footer>CubeTimer · A simple, local speedcubing timer</footer>
+  <script src="script.js"></script>
+</body>
+</html>
