@@ -8,8 +8,8 @@
 body {
     height: 100vh;
     overflow: hidden;
-    background: #d7e0d2;
-    color: #343b32;
+    background: #e8e8e8;
+    color: #292929;
     font-family: Arial, Helvetica, sans-serif;
 }
 
@@ -20,20 +20,20 @@ body {
 }
 
 .sidebar {
-    background: #c4d0c2;
+    background: #dcdcdc;
     padding: 25px 19px;
     display: flex;
     flex-direction: column;
     gap: 30px;
     overflow: hidden;
-    border-right: 1px solid rgba(50,60,50,0.12);
+    border-right: 1px solid #c5c5c5;
 }
 
 .section-label {
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 1.3px;
-    color: #657064;
+    color: #777;
 }
 
 .session h2 {
@@ -54,7 +54,7 @@ body {
     display: flex;
     justify-content: space-between;
     font-size: 14px;
-    border-bottom: 1px solid rgba(48,59,50,0.16);
+    border-bottom: 1px solid #c5c5c5;
     padding-bottom: 9px;
 }
 
@@ -72,18 +72,18 @@ body {
 .manager-button {
     width: 100%;
     padding: 11px 10px;
-    border: 1px solid rgba(48,59,50,0.18);
-    background: rgba(255,255,255,0.25);
-    color: #343b32;
+    border: 1px solid #bcbcbc;
+    background: #e6e6e6;
+    color: #292929;
     text-align: left;
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.15s;
+    transition: background 0.12s;
 }
 
 .manager-button:hover {
-    background: rgba(255,255,255,0.65);
+    background: #f3f3f3;
 }
 
 .main-area {
@@ -112,8 +112,8 @@ body {
     justify-content: center;
     gap: 10px;
     padding: 9px 12px;
-    background: rgba(213,170,178,0.45);
-    border: 1px solid rgba(70,60,60,0.12);
+    background: #dedede;
+    border: 1px solid #c6c6c6;
 }
 
 .scramble-text {
@@ -131,7 +131,7 @@ body {
 .new-scramble {
     border: none;
     background: transparent;
-    color: #343b32;
+    color: #292929;
     font-size: 25px;
     cursor: pointer;
     padding: 0 5px;
@@ -157,14 +157,14 @@ body {
     font-size: clamp(120px, 17vw, 220px);
     font-weight: 400;
     letter-spacing: -9px;
-    color: #343b32;
+    color: #292929;
     font-variant-numeric: tabular-nums;
     transition: color 0.12s;
     user-select: none;
 }
 
 .timer.ready {
-    color: #419b54;
+    color: #555;
 }
 
 .cube-area {
@@ -189,7 +189,7 @@ scramble-display {
     position: fixed;
     inset: 0;
     z-index: 20;
-    background: rgba(35,43,35,0.45);
+    background: rgba(0,0,0,0.4);
     display: none;
     align-items: center;
     justify-content: center;
@@ -206,10 +206,10 @@ scramble-display {
     max-width: 420px;
     max-height: 85vh;
     overflow-y: auto;
-    background: #e3e9df;
-    border: 1px solid rgba(50,60,50,0.2);
+    background: #ededed;
+    border: 1px solid #bdbdbd;
     padding: 28px;
-    box-shadow: 0 15px 50px rgba(0,0,0,0.2);
+    box-shadow: 0 12px 35px rgba(0,0,0,0.15);
 }
 
 .large-modal {
@@ -222,7 +222,7 @@ scramble-display {
 }
 
 .modal p {
-    color: #657064;
+    color: #777;
     font-size: 14px;
     margin-bottom: 20px;
 }
@@ -233,7 +233,7 @@ scramble-display {
     right: 15px;
     border: none;
     background: transparent;
-    color: #343b32;
+    color: #292929;
     font-size: 26px;
     cursor: pointer;
 }
@@ -241,15 +241,15 @@ scramble-display {
 .modal input {
     width: 100%;
     padding: 12px;
-    border: 1px solid rgba(48,59,50,0.25);
-    background: rgba(255,255,255,0.55);
-    color: #343b32;
+    border: 1px solid #bdbdbd;
+    background: #f8f8f8;
+    color: #292929;
     font-size: 15px;
     outline: none;
 }
 
 .modal input:focus {
-    border-color: #788b76;
+    border-color: #777;
 }
 
 .modal-buttons {
@@ -261,7 +261,7 @@ scramble-display {
 
 .primary-button,
 .secondary-button {
-    border: 1px solid rgba(48,59,50,0.2);
+    border: 1px solid #aaa;
     padding: 10px 14px;
     cursor: pointer;
     font-size: 13px;
@@ -269,18 +269,22 @@ scramble-display {
 }
 
 .primary-button {
-    background: #c4d0c2;
-    color: #343b32;
+    background: #333;
+    color: #f5f5f5;
+    border-color: #333;
 }
 
 .secondary-button {
-    background: transparent;
-    color: #343b32;
+    background: #e3e3e3;
+    color: #292929;
 }
 
-.primary-button:hover,
+.primary-button:hover {
+    background: #111;
+}
+
 .secondary-button:hover {
-    filter: brightness(0.96);
+    background: #f2f2f2;
 }
 
 /* Sessions list */
@@ -297,13 +301,13 @@ scramble-display {
     justify-content: space-between;
     gap: 12px;
     padding: 12px;
-    background: rgba(255,255,255,0.3);
-    border: 1px solid rgba(48,59,50,0.12);
+    background: #e4e4e4;
+    border: 1px solid #c8c8c8;
 }
 
 .session-item.active-session {
-    border-color: #879b83;
-    background: rgba(196,208,194,0.5);
+    border-color: #888;
+    background: #d9d9d9;
 }
 
 .session-item-info {
@@ -318,7 +322,7 @@ scramble-display {
 
 .session-item-count {
     margin-top: 4px;
-    color: #718074;
+    color: #777;
     font-size: 12px;
 }
 
@@ -330,16 +334,16 @@ scramble-display {
 }
 
 .session-item-actions button {
-    border: 1px solid rgba(48,59,50,0.18);
-    background: rgba(255,255,255,0.35);
-    color: #343b32;
+    border: 1px solid #bcbcbc;
+    background: #ededed;
+    color: #292929;
     padding: 6px 8px;
     font-size: 11px;
     cursor: pointer;
 }
 
 .session-item-actions button:hover {
-    background: rgba(255,255,255,0.8);
+    background: #fff;
 }
 
 .session-item-actions button:disabled {
@@ -362,13 +366,13 @@ scramble-display {
     align-items: center;
     gap: 8px;
     padding: 9px 6px;
-    border-bottom: 1px solid rgba(48,59,50,0.13);
+    border-bottom: 1px solid #ccc;
     font-size: 14px;
     font-variant-numeric: tabular-nums;
 }
 
 .solve-number {
-    color: #778174;
+    color: #888;
     font-size: 12px;
     width: 25px;
 }
@@ -387,9 +391,9 @@ scramble-display {
 .solve-action {
     width: 27px;
     height: 25px;
-    border: 1px solid rgba(48,59,50,0.18);
-    background: rgba(255,255,255,0.28);
-    color: #343b32;
+    border: 1px solid #bcbcbc;
+    background: #e8e8e8;
+    color: #292929;
     font: inherit;
     font-size: 12px;
     line-height: 1;
@@ -397,7 +401,7 @@ scramble-display {
 }
 
 .solve-action:hover {
-    background: rgba(255,255,255,0.65);
+    background: #fff;
 }
 
 .delete-button {
@@ -405,11 +409,11 @@ scramble-display {
 }
 
 .solve-penalty {
-    color: #a56d4c;
+    color: #555;
 }
 
 .no-solves {
-    color: #718074;
+    color: #777;
     font-size: 14px;
     padding: 12px 0;
 }
