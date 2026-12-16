@@ -13,8 +13,6 @@ body {
     font-family: Arial, Helvetica, sans-serif;
 }
 
-/* TOP BAR */
-
 .topbar {
     height: 76px;
     background: #f2b8c6;
@@ -22,12 +20,6 @@ body {
     align-items: center;
     padding: 0 28px;
     gap: 35px;
-}
-
-.logo {
-    font-size: 23px;
-    font-weight: 800;
-    white-space: nowrap;
 }
 
 .scramble {
@@ -49,8 +41,9 @@ body {
 }
 
 .scramble-text {
-    font-size: 16px;
-    font-weight: 600;
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: 1px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -64,15 +57,11 @@ body {
     color: #303b32;
 }
 
-/* PAGE LAYOUT */
-
 .layout {
     height: calc(100vh - 76px);
     display: grid;
     grid-template-columns: 245px 1fr;
 }
-
-/* SIDEBAR */
 
 .sidebar {
     background: #cbdccf;
@@ -117,8 +106,6 @@ body {
     font-size: 14px;
 }
 
-/* MAIN AREA */
-
 .main-area {
     min-width: 0;
     display: grid;
@@ -152,8 +139,6 @@ body {
     color: #718074;
 }
 
-/* CUBE PREVIEW */
-
 .cube-area {
     display: flex;
     flex-direction: column;
@@ -182,35 +167,12 @@ body {
     min-height: 0;
 }
 
-.face-u {
-    grid-column: 2;
-    grid-row: 1;
-}
-
-.face-l {
-    grid-column: 1;
-    grid-row: 2;
-}
-
-.face-f {
-    grid-column: 2;
-    grid-row: 2;
-}
-
-.face-r {
-    grid-column: 3;
-    grid-row: 2;
-}
-
-.face-b {
-    grid-column: 4;
-    grid-row: 2;
-}
-
-.face-d {
-    grid-column: 2;
-    grid-row: 3;
-}
+.face-u { grid-column: 2; grid-row: 1; }
+.face-l { grid-column: 1; grid-row: 2; }
+.face-f { grid-column: 2; grid-row: 2; }
+.face-r { grid-column: 3; grid-row: 2; }
+.face-b { grid-column: 4; grid-row: 2; }
+.face-d { grid-column: 2; grid-row: 3; }
 
 .sticker {
     border-radius: 1px;
@@ -222,8 +184,6 @@ body {
 .b { background: #3975c6; }
 .r { background: #dc4848; }
 .o { background: #ed923d; }
-
-/* SMALLER SCREENS */
 
 @media (max-width: 850px) {
     .layout {
@@ -248,6 +208,10 @@ body {
     .timer {
         font-size: clamp(75px, 15vw, 120px);
     }
+
+    .scramble-text {
+        font-size: 19px;
+    }
 }
 
 @media (max-width: 550px) {
@@ -264,15 +228,15 @@ body {
         gap: 12px;
     }
 
-    .logo {
-        font-size: 18px;
-    }
-
     .scramble {
         padding: 10px;
     }
 
     .scramble-label {
         display: none;
+    }
+
+    .scramble-text {
+        font-size: 17px;
     }
 }
