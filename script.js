@@ -101,9 +101,43 @@ function renderSolves() {
             time.classList.add("solve-penalty");
         }
 
-        row.append(number, time);
-        row.addEventListener("click", () => editSolve(originalIndex));
+        // +2 / -2 button
+        const actions = document.createElement("div");
+        actions.className = "solve-actions";
 
+        const penaltyButton = document.createElement("button");
+        penaltyButton.className = "solve-action penalty-button";
+        penaltyButton.type = "button";
+        penaltyButton.textContent = solve.plusTwo ? "−2" : "+2";
+        penaltyButton.title = solve.plusTwo
+            ? "Remove 2-second penalty"
+            : "Add 2-second penalty";
+
+        penaltyButton.addEventListener("click", () => {
+            solve.plusTwo = !solve.plusTwo;
+            saveSolves();
+            renderSolves();
+        });
+
+        // Delete button
+        const deleteButton = document.createElement("button");
+        deleteButton.className = "solve-action delete-button";
+        deleteButton.type = "button";
+        deleteButton.textContent = "×";
+        deleteButton.title = "Delete solve";
+
+        deleteButton.addEventListener("click", () => {
+            if (!confirm("Delete solve #" + (originalIndex + 1) + "?")) {
+                return;
+            }
+
+            solves.splice(originalIndex, 1);
+            saveSolves();
+            renderSolves();
+        });
+
+        actions.append(penaltyButton, deleteButton);
+        row.append(number, time, actions);
         recentList.appendChild(row);
     });
 
@@ -121,30 +155,6 @@ function renderSolves() {
     ao12Display.textContent = times.length >= 12
         ? formatTime(average(times.slice(-12)))
         : "--";
-}
-
-function editSolve(index) {
-    const solve = solves[index];
-
-    const choice = prompt(
-        `Solve: ${displaySolveTime(solve)}\n\nType +2 to add/remove a 2-second penalty.\nType DELETE to remove this time.\n\nCancel to do nothing.`
-    );
-
-    if (choice === null) return;
-
-    const command = choice.trim().toUpperCase();
-
-    if (command === "+2") {
-        solve.plusTwo = !solve.plusTwo;
-    } else if (command === "DELETE") {
-        if (!confirm("Delete this solve?")) return;
-        solves.splice(index, 1);
-    } else {
-        return;
-    }
-
-    saveSolves();
-    renderSolves();
 }
 
 function addSolve(time) {
@@ -192,6 +202,9 @@ function stopTimer() {
     document.body.classList.remove("preparing");
 
     addSolve(elapsed);
+
+    // Automatically get the next scramble
+    generateScramble();
 }
 
 function resetForNextSolve() {
@@ -228,7 +241,6 @@ document.addEventListener("keydown", (event) => {
         return;
     }
 
-    // A single new hold begins the next attempt after a stopped solve.
     if (state === "stopped") {
         resetForNextSolve();
     }
@@ -262,7 +274,6 @@ window.addEventListener("blur", () => {
     spaceDown = false;
     clearTimeout(holdTimeout);
 
-    // Don't interrupt or hide the interface if a solve is already running.
     if (state !== "running") {
         ready = false;
         timerDisplay.classList.remove("ready");
